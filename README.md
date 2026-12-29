@@ -19,10 +19,12 @@
 
 | 方式 | 文件 | 大小 | 说明 |
 |---|---|---|---|
-| **安装版（推荐）** | [郑州CASS13.0安装程序.exe](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/%E9%83%91%E5%B7%9ECASS13.0%E5%AE%89%E8%A3%85%E7%A8%8B%E5%BA%8F.exe) | 约 15.6 MB | 双击安装，自动创建桌面与开始菜单快捷方式 |
-| **绿色版** | [郑州CASS13.0-绿色版.zip](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/%E9%83%91%E5%B7%9ECASS13.0-%E7%BB%BF%E8%89%B2%E7%89%88.zip) | 约 7.7 MB | 解压即用：启动器 + index.html + 示例数据 + 使用说明 |
-| 启动器单文件 | [郑州CASS13.0内测版.exe](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/%E9%83%91%E5%B7%9ECASS13.0%E5%86%85%E6%B5%8B%E7%89%88.exe) | 约 7.9 MB | 需与 `index.html` 放在同一目录 |
+| **安装版（推荐）** | [郑州CASS13.0安装程序.exe](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/ZhengzhouCASS13.0-Setup.exe) | 约 15.6 MB | 双击安装，自动创建桌面与开始菜单快捷方式 |
+| **绿色版** | [郑州CASS13.0-绿色版.zip](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/ZhengzhouCASS13.0-Green.zip) | 约 7.7 MB | 解压即用：启动器 + index.html + 示例数据 + 使用说明 |
+| 启动器单文件 | [郑州CASS13.0内测版.exe](https://github.com/AAA-crazydick/zhengzhou-cass/releases/download/v13.0-beta/ZhengzhouCASS13.0-Launcher.exe) | 约 7.9 MB | 需与 `index.html` 放在同一目录 |
 | 在线体验 | [aaa-crazydick.github.io/zhengzhou-cass](https://aaa-crazydick.github.io/zhengzhou-cass/) | — | 浏览器直接打开，功能与桌面版基本一致 |
+
+> Release 附件使用英文文件名（`ZhengzhouCASS13.0-Setup.exe` = 安装程序，`ZhengzhouCASS13.0-Green.zip` = 绿色版，`ZhengzhouCASS13.0-Launcher.exe` = 启动器），下载后重命名不影响使用。
 
 **系统要求**：Windows 10 / 11（64 位），系统自带 Microsoft Edge 即可运行。
 **关于提示**：安装包与启动器为 Python 打包、未做数字签名，首次运行如出现 Windows SmartScreen 提示，请点「更多信息 → 仍要运行」。
