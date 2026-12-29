@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>郑州CASS13.0内测版</title>
+<link rel="icon" type="image/x-icon" href="cass.ico">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+  :focus-visible { outline:2px solid #7cc4ff; outline-offset:2px; }
+  html,body { width:100%; height:100%; overflow:hidden; font-family:"Microsoft YaHei",sans-serif; background:#1a1a1a; color:#ccc; }
+  #app { display:flex; flex-direction:column; width:100%; height:100%; }
+
+  /* ===== 菜单栏 ===== */
+  #menubar { height:34px; background:#2b2b2b; border-bottom:1px solid #111; display:flex; align-items:stretch; padding:0 6px; flex-shrink:0; }
+  .menu-item { position:relative; padding:0 14px; font-size:13px; line-height:34px; cursor:pointer; color:#ccc; }
+  .menu-item:hover, .menu-item.open { background:#3d3d3d; color:#fff; }
+  .dropdown { display:none; position:absolute; top:34px; left:0; min-width:200px; background:#2b2b2b; border:1px solid #111; box-shadow:0 4px 12px rgba(0,0,0,.6); z-index:100; }
+  .menu-item.open .dropdown { display:block; }
+  .dd-item { padding:7px 16px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .dd-item:hover { background:#0a64a4; color:#fff; }
+  .dd-sep { height:1px; background:#444; margin:3px 0; }
+  .dd-title { padding:5px 16px; font-size:12px; color:#888; }
+  #brand { margin-left:auto; line-height:34px; font-size:12px; color:#999; padding-right:10px; }
+
+  /* ===== 主区域 ===== */
+  #main { flex:1; display:flex; overflow:hidden; }
+  #toolbar { width:44px; background:#2b2b2b; border-right:1px solid #111; display:flex; flex-direction:column; align-items:center; padding-top:6px; flex-shrink:0; }
+  .tool-btn { width:34px; height:34px; margin:3px 0; border:1px solid transparent; border-radius:3px; background:transparent; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .tool-btn:hover { background:#3d3d3d; }
+  .tool-btn.active { background:#0a64a4; border-color:#2e88cc; }
+  .tool-btn svg { width:20px; height:20px; stroke:#ccc; fill:none; stroke-width:1.6; }
+  .tool-btn.active svg { stroke:#fff; }
+  .tool-sep { width:26px; height:1px; background:#444; margin:5px 0; }
+
+  #canvasWrap { flex:1; position:relative; background:#0d0d0d; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; display:block; }
+
+  /* ===== 侧面板 ===== */
+  #sidepanel { width:210px; background:#242424; border-left:1px solid #111; padding:10px; overflow-y:auto; flex-shrink:0; font-size:12px; }
+  .panel-title { font-size:12px; color:#8ab4f8; margin:10px 0 6px; font-weight:bold; border-bottom:1px solid #3a3a3a; padding-bottom:3px; }
+  .panel-title:first-child { margin-top:0; }
+  .chk-row { display:flex; align-items:center; margin:4px 0; cursor:pointer; }
+  .chk-row input { margin-right:6px; accent-color:#0a64a4; }
+  .color-chip { width:12px; height:12px; border-radius:2px; margin-right:6px; display:inline-block; }
+  #contourInt { width:60px; background:#1a1a1a; border:1px solid #444; color:#eee; padding:3px 5px; font-size:12px; }
+  .panel-btn { width:100%; margin:4px 0; padding:6px; background:#333; border:1px solid #4a4a4a; color:#ddd; border-radius:3px; cursor:pointer; font-size:12px; }
+  .panel-btn:hover { background:#0a64a4; border-color:#2e88cc; color:#fff; }
+  .panel-btn.warn:hover { background:#a42222; }
+  #statInfo { color:#999; line-height:1.8; }
+  #hintBox { margin-top:10px; padding:8px; background:#1a1a1a; border:1px solid #333; border-radius:3px; color:#e8c86a; line-height:1.6; font-size:12px; }
+  .locate-row { display:flex; gap:4px; margin:4px 0 6px; }
+  .locate-row input { flex:1; min-width:0; background:#1a1a1a; border:1px solid #444; color:#eee; padding:4px 6px; font-size:12px; border-radius:2px; }
+  .locate-row input::placeholder { color:#999; }
+  .locate-row .panel-btn { width:auto; margin:0; padding:6px 10px; flex-shrink:0; }
+
+  /* ===== 状态栏 ===== */
+  #statusbar { height:26px; background:#2b2b2b; border-top:1px solid #111; display:flex; align-items:center; font-size:12px; padding:0 12px; gap:24px; flex-shrink:0; }
+  #sbCoord { color:#e8e8e8; font-family:Consolas,monospace; min-width:230px; }
+  #sbScale { color:#e8c86a; min-width:110px; }
+  #sbHint { color:#999; flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+  /* ===== 浮窗 ===== */
+  #toast { position:absolute; bottom:44px; right:16px; background:#333; border:1px solid #555; border-left:3px solid #0a84ff; padding:9px 14px; font-size:12px; border-radius:3px; box-shadow:0 4px 12px rgba(0,0,0,.5); display:none; z-index:200; max-width:320px; }
+  #resultBox { position:absolute; bottom:44px; right:16px; background:#26303a; border:1px solid #3e5a76; padding:10px 14px; font-size:12px; border-radius:3px; box-shadow:0 4px 12px rgba(0,0,0,.5); display:none; z-index:200; line-height:1.9; max-width:340px; }
+  #resultBox .r-title { color:#8ab4f8; font-weight:bold; margin-bottom:4px; }
+  #resultBox .r-val { font-family:Consolas,monospace; color:#a8e6a3; }
+
+  /* ===== 测量计算对话框 ===== */
+  #calcMask { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; z-index:300; align-items:center; justify-content:center; }
+  #calcBox { width:560px; max-height:86vh; overflow-y:auto; background:#2b2b2b; border:1px solid #4a4a4a; border-radius:6px; padding:16px 20px; font-size:13px; }
+  #calcTitle { color:#8ab4f8; font-weight:bold; font-size:15px; margin-bottom:2px; }
+  #calcClose { float:right; cursor:pointer; color:#bbb; font-size:16px; margin-left:10px; padding:0 4px; border-radius:2px; }
+  #calcClose:hover { color:#fff; background:#3d3d3d; }
+  .calc-note { color:#999; font-size:12px; line-height:1.7; margin:6px 0; }
+  .calc-grid { display:grid; grid-template-columns:110px 1fr 1fr 1fr; gap:6px 8px; align-items:center; margin:8px 0; }
+  .calc-grid label { color:#bbb; text-align:right; padding-right:4px; }
+  .calc-grid .g-span { grid-column:1 / 5; color:#8ab4f8; font-weight:bold; border-bottom:1px solid #3a3a3a; padding:6px 0 3px; margin-top:4px; }
+  .calc-grid input { width:100%; background:#1a1a1a; border:1px solid #444; color:#eee; padding:4px 6px; font-size:12px; border-radius:2px; }
+  .calc-grid input::placeholder { color:#999; }
+  .calc-grid input:focus { border-color:#2e88cc; outline:2px solid #7cc4ff; outline-offset:1px; }
+  .calc-grid .unit { color:#999; font-size:12px; }
+  .calc-btn { margin:8px 4px 4px 0; padding:6px 18px; background:#0a64a4; border:1px solid #2e88cc; color:#fff; border-radius:3px; cursor:pointer; font-size:13px; }
+  .calc-btn:hover { background:#0d78c4; }
+  .calc-btn.gray { background:#444; border-color:#666; }
+  #calcOut { margin-top:10px; }
+  #calcOut pre { background:#141414; border:1px solid #333; border-radius:3px; padding:10px 12px; font-family:Consolas,monospace; font-size:12px; line-height:1.75; color:#a8e6a3; white-space:pre-wrap; word-break:break-all; }
+  #calcOut .warn { color:#e8c86a; font-size:12px; }
+
+  /* ===== 帮助对话框 ===== */
+  #helpMask { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; z-index:300; align-items:center; justify-content:center; }
+  #helpBox { width:560px; max-height:80vh; overflow-y:auto; background:#2b2b2b; border:1px solid #4a4a4a; border-radius:6px; padding:18px 22px; font-size:13px; line-height:1.9; }
+  #helpBox h3 { color:#8ab4f8; margin:10px 0 4px; font-size:14px; }
+  #helpBox kbd { background:#444; border-radius:3px; padding:1px 6px; font-family:Consolas,monospace; font-size:12px; }
+  #helpClose { float:right; cursor:pointer; color:#bbb; font-size:16px; padding:0 4px; border-radius:2px; }
+  #helpClose:hover { color:#fff; background:#3d3d3d; }
+  #calcBox:focus, #helpBox:focus { outline:none; }
+  input[type=file] { display:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 菜单栏 -->
+  <div id="menubar">
+    <div class="menu-item" data-menu="file">文件
+      <div class="dropdown">
+        <div class="dd-item" data-act="openDat">打开坐标文件 (.dat)</div>
+        <div class="dd-item" data-act="exportDat">导出坐标文件 (.dat)</div>
+        <div class="dd-item" data-act="exportCSV">导出坐标表 (.csv)</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="openProj">打开工程 (.json)</div>
+        <div class="dd-item" data-act="saveProj">保存工程 (.json)</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="exportDXF">导出 DXF (AutoCAD)</div>
+        <div class="dd-item" data-act="exportPNG">导出当前视图图片 (.png)</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="sample">加载示例数据</div>
+        <div class="dd-item" data-act="clearAll">清空全部</div>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="contour">等高线
+      <div class="dropdown">
+        <div class="dd-title">根据展点高程建立 DTM 并内插等高线</div>
+        <div class="dd-item" data-act="genContours">生成等高线</div>
+        <div class="dd-item" data-act="clearContours">清除等高线</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="toggleDTM">显示/隐藏 DTM 三角网</div>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="survey">测量计算
+      <div class="dropdown">
+        <div class="dd-title">全站仪测量计算模块（对应实习任务）</div>
+        <div class="dd-item" data-act="calcPolar">极坐标法测量（正算）</div>
+        <div class="dd-item" data-act="calcLayout">坐标放样（反算）</div>
+        <div class="dd-item" data-act="calcTrigMid">中间法三角高程测量</div>
+        <div class="dd-item" data-act="calcREM">悬高测量（REM）</div>
+        <div class="dd-item" data-act="calcResec">后方交会</div>
+        <div class="dd-item" data-act="calcMiss">对边测量</div>
+        <div class="dd-item" data-act="calcCurve">圆曲线测设</div>
+        <div class="dd-item" data-act="calcEarth">土方计算（场地平整）</div>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="edit">编辑
+      <div class="dropdown">
+        <div class="dd-item" data-act="undo">撤销 (Ctrl+Z)</div>
+        <div class="dd-item" data-act="redo">重做 (Ctrl+Y)</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="moveSel">移动选中… (M)</div>
+        <div class="dd-item" data-act="copySel">复制选中… (Ctrl+D)</div>
+        <div class="dd-item" data-act="delSel">删除选中 (Delete)</div>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="view">视图
+      <div class="dropdown">
+        <div class="dd-item" data-act="zoomExt">全图显示 (Zoom E)</div>
+        <div class="dd-item" data-act="zoomIn">放大</div>
+        <div class="dd-item" data-act="zoomOut">缩小</div>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="help">帮助
+      <div class="dropdown">
+        <div class="dd-item" data-act="help">操作说明</div>
+        <div class="dd-item" data-act="about">关于</div>
+      </div>
+    </div>
+    <div id="brand">郑州CASS13.0内测版 · 内部测试</div>
+  </div>
+
+  <!-- 主区域 -->
+  <div id="main">
+    <div id="toolbar">
+      <button class="tool-btn active" data-tool="select" title="选择 (S)"><svg viewBox="0 0 20 20"><path d="M5 2 L5 15 L9 12 L11.5 18 L14 16.5 L11.5 10.5 L15.5 10 Z"/></svg></button>
+      <button class="tool-btn" data-tool="pan" title="平移 (P)"><svg viewBox="0 0 20 20"><path d="M10 3 V17 M3 10 H17 M10 3 L7.5 5.5 M10 3 L12.5 5.5 M10 17 L7.5 14.5 M10 17 L12.5 14.5 M3 10 L5.5 7.5 M3 10 L5.5 12.5 M17 10 L14.5 7.5 M17 10 L14.5 12.5"/></svg></button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" data-tool="polyline" title="绘折线 (L)（道路/坎）"><svg viewBox="0 0 20 20"><path d="M3 15 L8 8 L12 12 L17 4"/><circle cx="3" cy="15" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="17" cy="4" r="1.4"/></svg></button>
+      <button class="tool-btn" data-tool="polygon" title="绘多边形 (G)（房屋/地块）"><svg viewBox="0 0 20 20"><path d="M10 3 L17 8 L14.5 16 L5.5 16 L3 8 Z"/></svg></button>
+      <button class="tool-btn" data-tool="rect" title="绘矩形 (R)（房屋）"><svg viewBox="0 0 20 20"><rect x="3.5" y="5" width="13" height="10"/></svg></button>
+      <button class="tool-btn" data-tool="circle" title="绘圆 (C)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/></svg></button>
+      <button class="tool-btn" data-tool="text" title="注记文字 (T)"><svg viewBox="0 0 20 20"><path d="M4 16 L10 4 L16 16 M6.5 12 H13.5"/></svg></button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" data-tool="dist" title="距离/方位角查询 (D)"><svg viewBox="0 0 20 20"><path d="M3 14 L17 6"/><path d="M6 11 L3 14 L7 15.5 M14 9 L17 6 L13 4.5"/></svg></button>
+      <button class="tool-btn" data-tool="area" title="面积查询 (A)"><svg viewBox="0 0 20 20" stroke-dasharray="3 2"><path d="M10 3 L16.5 8 L14 15.5 L6 15.5 L3.5 8 Z"/></svg></button>
+    </div>
+
+    <div id="canvasWrap">
+      <canvas id="cv"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="resultBox" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="sidepanel">
+      <div class="panel-title">图层显示</div>
+      <label class="chk-row"><span class="color-chip" style="background:#e8e8e8"></span><input type="checkbox" data-layer="pts" checked>测点点位</label>
+      <label class="chk-row"><span class="color-chip" style="background:#ff5555"></span><input type="checkbox" data-layer="ptname" checked>点点号</label>
+      <label class="chk-row"><span class="color-chip" style="background:#55e08a"></span><input type="checkbox" data-layer="elev" checked>高程注记</label>
+      <label class="chk-row"><span class="color-chip" style="background:#c8912a"></span><input type="checkbox" data-layer="contour" checked>等高线</label>
+      <label class="chk-row"><span class="color-chip" style="background:#4dd0e1"></span><input type="checkbox" data-layer="feature" checked>地物(线/面)</label>
+      <label class="chk-row"><span class="color-chip" style="background:#ffffff"></span><input type="checkbox" data-layer="text" checked>文字注记</label>
+      <label class="chk-row"><span class="color-chip" style="background:#5566aa"></span><input type="checkbox" data-layer="dtm">DTM三角网</label>
+      <label class="chk-row"><span class="color-chip" style="background:linear-gradient(90deg,#ff6b6b 50%,#5a8bff 50%)"></span><input type="checkbox" data-layer="fill" checked>土方填挖着色</label>
+      <label class="chk-row"><span class="color-chip" style="background:#3a3f4a"></span><input type="checkbox" data-layer="grid">坐标格网</label>
+
+      <div class="panel-title">等高线</div>
+      <div style="margin:4px 0 6px;">等高距 <input id="contourInt" type="number" value="2" min="0.1" step="0.5"> m</div>
+      <button class="panel-btn" data-act="genContours">生成等高线</button>
+      <button class="panel-btn" data-act="clearContours">清除等高线</button>
+
+      <div class="panel-title">点定位</div>
+      <div class="locate-row">
+        <input id="locateName" type="text" placeholder="输入点号" aria-label="按点号查找展点">
+        <button class="panel-btn" id="locateBtn">定位</button>
+      </div>
+
+      <div class="panel-title">统计</div>
+      <div id="statInfo"></div>
+
+      <div id="hintBox"></div>
+    </div>
+  </div>
+
+  <!-- 状态栏 -->
+  <div id="statusbar">
+    <span id="sbCoord">X: ---  Y: ---</span>
+    <span id="sbScale"></span>
+    <span id="sbHint"></span>
+  </div>
+</div>
+
+<!-- 测量计算对话框 -->
+<div id="calcMask"><div id="calcBox" role="dialog" aria-modal="true" aria-labelledby="calcTitle" tabindex="-1">
+  <span id="calcClose" role="button" tabindex="0" aria-label="关闭计算窗口">✕</span>
+  <div id="calcTitle"></div>
+  <div id="calcBody"></div>
+  <div id="calcOut"></div>
+</div></div>
+
+<!-- 帮助 -->
+<div id="helpMask"><div id="helpBox" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
+  <span id="helpClose" role="button" tabindex="0" aria-label="关闭帮助">✕</span>
+  <h2 id="helpTitle" style="font-size:16px;color:#fff;">郑州CASS13.0内测版 · 操作说明</h2>
+  <h3>一、数据展点</h3>
+  菜单「文件 → 打开坐标文件(.dat)」导入坐标：支持 5 列 <b>点名,编码,Y(东),X(北),H</b> 或 4 列 <b>点名,Y(东),X(北),H</b>，逗号、空格、Tab 分隔均可；自动识别 UTF-8 / GBK 编码。重复导入会跳过已存在的点。展点后自动绘出点位十字丝、红色点号、绿色高程。
+  <h3>二、生成等高线</h3>
+  展点中含高程的点将自动建立 Delaunay 三角网(DTM)，按设定等高距内插追踪等高线：首曲线为细线，每5条加粗的为计曲线并注记高程值。可在侧栏勾选「DTM三角网」查看构网情况。
+  <h3>三、绘制地物</h3>
+  左侧工具栏：折线(道路、水系)、多边形(房屋、地块)、矩形、圆、文字注记。绘制时<b>自动捕捉展点及已有地物顶点</b>（黄色方框提示）。单击取点，<kbd>右键</kbd>/<kbd>双击</kbd>/<kbd>Enter</kbd> 结束，<kbd>Esc</kbd> 取消。
+  <h3>四、查询</h3>
+  「距离/方位角」：点取两点，输出水平距离与坐标方位角(度分秒)。<br>
+  「面积查询」：依次点取界址点，右键 / 双击 / Enter 结束，输出面积(㎡)与周长(m)；Esc 取消。<br>
+  「点定位」：在右侧「点定位」输入点号（支持部分匹配）后按 Enter 或点「定位」，视图居中到该展点并高亮选中。
+  <h3>五、视图操作</h3>
+  滚轮缩放（以鼠标为中心），中键或「平移」工具拖动平移，中键单击全图显示(Zoom E)。
+  <h3>六、导出</h3>
+  DXF(R12，GBK 编码、含图形范围) 可用 AutoCAD / CASS 打开；PNG 为当前视图截图；JSON 为可再次打开的工程文件（含 DTM 与土方着色）；.dat 为坐标数据；.csv 为坐标表（点名、编码、X北、Y东、H，UTF-8 带 BOM，可直接用 Excel 打开）。
+  <h3>七、编辑与快捷键</h3>
+  用「选择」工具单击展点或地物后：<kbd>Delete</kbd> 删除，<kbd>M</kbd> 弹出精确移动（输入 ΔX 北 / ΔY 东偏移量），<kbd>Ctrl+D</kbd> 复制并偏移（点位副本自动命名为「原点号_副本」）。<kbd>Ctrl+Z</kbd> 撤销，<kbd>Ctrl+Y</kbd> 或 <kbd>Ctrl+Shift+Z</kbd> 重做（最多 50 步）。<br>
+  工具快捷键：<kbd>S</kbd> 选择、<kbd>P</kbd> 平移、<kbd>L</kbd> 折线、<kbd>G</kbd> 多边形、<kbd>R</kbd> 矩形、<kbd>C</kbd> 圆、<kbd>T</kbd> 文字、<kbd>D</kbd> 距离、<kbd>A</kbd> 面积；<kbd>F8</kbd> 正交锁定。
+  <h3>八、自动草稿</h3>
+  每次修改后约 1 秒自动把展点、地物、等高线、DTM 与填挖着色保存到浏览器本地，下次打开自动恢复并提示；执行「文件 → 清空全部」会同时清除草稿。
+</div></div>
+
+<input type="file" id="fileDat" accept=".dat,.txt">
+<input type="file" id="fileProj" accept=".json">
+
+<script>
+'use strict';
+/* ================================================================
+   郑州CASS13.0内测版 —— 仿南方CASS基本功能的纯前端测绘成图工具
+   内部坐标约定：x = 北坐标(X)，y = 东坐标(Y)，h = 高程
+   ================================================================ */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const wrap = document.getElementById('canvasWrap');
+let dpr = window.devicePixelRatio || 1;
+let W = 0, H = 0;
+
+/* ---------------- 全局状态 ---------------- */
+const state = {
+  points: [],        // 展点 {name, code, x, y, h}
+  entities: [],      // 地物 {type:'polyline'|'polygon'|'rect'|'circle'|'text', ...}
+  contours: [],      // 等高线 [{h, pts:[{x,y}]}]
+  dtmTris: [],       // DTM 三角形（仅显示用）
+  showDTM: false,
+  view: { cx: 1000, cy: 1000, scale: 1 },   // cx,cy=屏幕中心测量坐标, scale=像素/米
+  tool: 'select',
+  drawing: null,     // 进行中的绘制 {type, pts:[], p1}
+  mouseW: null,      // 当前鼠标世界坐标（已捕捉）
+  rawMouseW: null,   // 未捕捉
+  snapMark: null,    // 捕捉标记 {x,y}
+  selection: null,   // 选中的实体引用
+  queryTemp: null,   // 查询临时图形
+  undoStack: [],
+  redoStack: [],
+  layers: { pts:true, ptname:true, elev:true, contour:true, feature:true, text:true, dtm:false, fill:true, grid:false },
+  fillGrid: null,    // 土方填挖着色 {cells:[{x1,y1,x2,y2,dh}]}
+  orthoLock: false,  // 正交锁定（F8）
+  shiftDown: false,  // Shift 临时正交
+};
+
+const COLORS = {
+  bg:'#0d0d0d', point:'#e8e8e8', name:'#ff5555', elev:'#55e08a',
+  contour:'#c8912a', contourIdx:'#e0a020', dtm:'#5566aa',
+  line:'#d8d8d8', poly:'#4dd0e1', text:'#f0f0f0',
+  sel:'#ff2222', snap:'#ffdd00', preview:'#e8c86a',
+};
+
+/* ---------------- 坐标变换 ---------------- */
+function w2s(x, y){ return [ (y - state.view.cy) * state.view.scale + W/2,
+                             H/2 - (x - state.view.cx) * state.view.scale ]; }
+function s2w(sx, sy){ return [ (sy - H/2) / -state.view.scale + state.view.cx,
+                               (sx - W/2) / state.view.scale + state.view.cy ]; }
+
+/* ---------------- 提示 ---------------- */
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.style.display='none'; }, 3500);
+}
+let resultTimer = null;
+function showResult(title, lines){
+  const r = document.getElementById('resultBox');
+  r.textContent = '';
+  const t = document.createElement('div');
+  t.className = 'r-title'; t.textContent = title; r.appendChild(t);
+  for (const l of lines){
+    const d = document.createElement('div');
+    d.className = 'r-val'; d.textContent = l; r.appendChild(d);
+  }
+  r.style.display = 'block';
+  clearTimeout(resultTimer);
+  resultTimer = setTimeout(()=>{ r.style.display='none'; }, 12000);
+}
+
+const HINTS = {
+  select:'单击选择实体；Delete 删除，M 移动，Ctrl+D 复制，Ctrl+Z/Y 撤销/重做',
+  pan:'按住左键拖动平移视图',
+  polyline:'折线：靠近展点自动吸附（黄框）；按 X 键输入坐标精确加点；F8 正交；右键/双击/Enter 结束',
+  polygon:'多边形：取点同折线（X键输入坐标、F8正交），右键/双击/Enter 结束并闭合',
+  rect:'矩形：单击第一角点，再单击对角点',
+  circle:'圆：单击圆心，再单击圆周一点确定半径',
+  text:'文字：单击注记位置，输入内容',
+  dist:'距离查询：单击起点，再单击终点',
+  area:'面积查询：依次单击界址点，右键/双击/Enter 结束',
+};
+function setHint(msg){
+  document.getElementById('sbHint').textContent = msg;
+  document.getElementById('hintBox').innerHTML = '<b style="color:#8ab4f8">当前操作</b><br>'+msg;
+}
+
+/* ---------------- 视图 ---------------- */
+function fitView(){
+  const xs=[], ys=[];
+  state.points.forEach(p=>{ xs.push(p.x); ys.push(p.y); });
+  state.entities.forEach(e=>{
+    if(e.type==='circle'){ xs.push(e.cx-e.r, e.cx+e.r); ys.push(e.cy-e.r, e.cy+e.r); }
+    else if(e.pts) e.pts.forEach(v=>{ xs.push(v.x); ys.push(v.y); });
+    else if(e.type==='text'){ xs.push(e.x); ys.push(e.y); }
+  });
+  state.contours.forEach(c=>c.pts.forEach(v=>{ xs.push(v.x); ys.push(v.y); }));
+  if(!xs.length){ state.view = {cx:1000, cy:1000, scale:1}; drawAll(); return; }
+  let minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
+  const pad = 60; // 屏幕边距
+  const sx = (W-2*pad) / Math.max(maxY-minY, 1e-6);
+  const sy = (H-2*pad) / Math.max(maxX-minX, 1e-6);
+  state.view.scale = Math.max(Math.min(sx, sy), 1e-6);
+  state.view.cx = (minX+maxX)/2;
+  state.view.cy = (minY+maxY)/2;
+  drawAll();
+}
+function scaleText(){
+  const denom = 3779.5 / state.view.scale;   // 按96DPI估算
+  document.getElementById('sbScale').textContent = '比例尺 ≈ 1:' + Math.round(denom).toLocaleString();
+}
+
+/* ================================================================
+   Delaunay 三角网 (Bowyer-Watson)
+   ================================================================ */
+function circum(a, b, c){
+  const d = 2 * (a.x*(b.y-c.y) + b.x*(c.y-a.y) + c.x*(a.y-b.y));
+  if (Math.abs(d) < 1e-12) return null;   // 共线退化
+  const ux = ((a.x*a.x+a.y*a.y)*(b.y-c.y) + (b.x*b.x+b.y*b.y)*(c.y-a.y) + (c.x*c.x+c.y*c.y)*(a.y-b.y)) / d;
+  const uy = ((a.x*a.x+a.y*a.y)*(c.x-b.x) + (b.x*b.x+b.y*b.y)*(a.x-c.x) + (c.x*c.x+c.y*c.y)*(b.x-a.x)) / d;
+  const r2 = (a.x-ux)*(a.x-ux) + (a.y-uy)*(a.y-uy);
+  return { a, b, c, cx:ux, cy:uy, r2 };
+}
+function delaunay(pts){
+  const P = pts.map(p=>({ x:p.x, y:p.y, h:p.h }));
+  if (P.length < 3) return [];
+  // 固定种子的洗牌：既打破格网点共圆的对称性，又保证同一份数据每次构网一致
+  let seed = 0x9E3779B9;
+  const rand = ()=>{ seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  for (let i=P.length-1;i>0;i--){
+    const j = (rand()*(i+1))|0;
+    [P[i],P[j]] = [P[j],P[i]];
+  }
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  for (const p of P){ if(p.x<minX)minX=p.x; if(p.x>maxX)maxX=p.x; if(p.y<minY)minY=p.y; if(p.y>maxY)maxY=p.y; }
+  const dmax = Math.max(maxX-minX, maxY-minY, 1);
+  const mx = (minX+maxX)/2, my = (minY+maxY)/2;
+  const s1={x:mx-20*dmax, y:my-dmax, super:true}, s2={x:mx, y:my+20*dmax, super:true}, s3={x:mx+20*dmax, y:my-dmax, super:true};
+  let tris = [circum(s1,s2,s3)];
+  for (const p of P){
+    const bad = [];
+    for (const t of tris){
+      const dx=p.x-t.cx, dy=p.y-t.cy;
+      if (dx*dx+dy*dy < t.r2) bad.push(t);   // 严格不等：恰在圆上的点不破坏已有三角形
+    }
+    // 收集坏三角形边界：只被引用一次的边
+    const edges = [];
+    for (const t of bad){
+      const es = [[t.a,t.b],[t.b,t.c],[t.c,t.a]];
+      for (const e of es){
+        let shared = false;
+        for (const t2 of bad){
+          if (t2===t) continue;
+          for (const e2 of [[t2.a,t2.b],[t2.b,t2.c],[t2.c,t2.a]]){
+            if ((e[0]===e2[0]&&e[1]===e2[1])||(e[0]===e2[1]&&e[1]===e2[0])){ shared=true; break; }
+          }
+          if (shared) break;
+        }
+        if (!shared) edges.push(e);
+      }
+    }
+    tris = tris.filter(t=>!bad.includes(t));
+    for (const e of edges){ const t = circum(e[0], e[1], p); if (t) tris.push(t); }
+  }
+  return tris.filter(t => !t.a.super && !t.b.super && !t.c.super);
+}
+
+/* ---------------- 等高线追踪与拼接 ---------------- */
+function joinSegs(segs){
+  const K = p => p.x.toFixed(2)+','+p.y.toFixed(2);
+  const map = {};
+  segs.forEach((s,i)=>{
+    (map[K(s[0])] = map[K(s[0])]||[]).push({i, end:0});
+    (map[K(s[1])] = map[K(s[1])]||[]).push({i, end:1});
+  });
+  const used = new Array(segs.length).fill(false);
+  const out = [];
+  const pick = (pt, atEnd, line)=>{
+    const cands = map[K(pt)] || [];
+    for (const c of cands){
+      if (used[c.i]) continue;
+      const s = segs[c.i];
+      const other = c.end===0 ? s[1] : s[0];
+      used[c.i] = true;
+      if (atEnd) line.push(other); else line.unshift(other);
+      return other;
+    }
+    return null;
+  };
+  for (let i=0;i<segs.length;i++){
+    if (used[i]) continue;
+    used[i] = true;
+    const line = [segs[i][0], segs[i][1]];
+    while (pick(line[line.length-1], true,  line)) {}
+    while (pick(line[0],          false, line)) {}
+    out.push(line);
+  }
+  return out;
+}
+function generateContours(){
+  const pts = state.points.filter(p=>isFinite(p.h));
+  if (pts.length < 3){ toast('等高线生成需要至少 3 个带高程的展点'); return; }
+  const intv = parseFloat(document.getElementById('contourInt').value);
+  if (!(intv > 0)){ toast('请输入有效的等高距'); return; }
+  const tris = delaunay(pts);
+  state.dtmTris = tris;
+  let hMin=Infinity, hMax=-Infinity;
+  for (const p of pts){ if(p.h<hMin)hMin=p.h; if(p.h>hMax)hMax=p.h; }
+  const lv0 = Math.ceil(hMin/intv)*intv;
+  const levels = [];
+  for (let i=0;;i++){
+    const lv = lv0 + i*intv;
+    if (lv > hMax + 1e-9) break;
+    levels.push(lv);
+  }
+  const segBy = {};
+  levels.forEach(lv=>segBy[lv]=[]);
+  for (const t of tris){
+    const vs = [t.a, t.b, t.c];
+    for (const lv of levels){
+      const cross = [];
+      for (let i=0;i<3;i++){
+        const p1=vs[i], p2=vs[(i+1)%3];
+        const d1=p1.h-lv, d2=p2.h-lv;
+        if ((d1>0)!==(d2>0)){
+          const tt = d1/(d1-d2);
+          cross.push({ x:p1.x+(p2.x-p1.x)*tt, y:p1.y+(p2.y-p1.y)*tt });
+        }
+      }
+      if (cross.length>=2) segBy[lv].push([cross[0],cross[1]]);
+      if (cross.length===3) segBy[lv].push([cross[1],cross[2]]);
+    }
+  }
+  state.contours = [];
+  let segCount = 0;
+  for (const lv of levels){
+    const lines = joinSegs(segBy[lv]);
+    for (const L of lines){ if (L.length>=2){ state.contours.push({h:lv, pts:L}); segCount++; } }
+  }
+  state.layers.contour = true;
+  syncLayerChecks();
+  drawAll(); updateStat();
+  toast('生成完成：等高线 '+segCount+' 条，DTM三角形 '+tris.length+' 个');
+}
+
+/* ================================================================
+   捕捉体系：端点捕捉（展点/顶点）> 线上最近点捕捉（地物边线/圆周）
+   ================================================================ */
+function findSnap(sx, sy){
+  const tol = 12; // 屏幕像素吸附半径
+  let best = null, bestD = tol;
+  const test = (wx, wy)=>{
+    const [px,py] = w2s(wx,wy);
+    const d = Math.hypot(px-sx, py-sy);
+    if (d < bestD){ bestD = d; best = {x:wx, y:wy, kind:'node'}; }
+  };
+  if (state.layers.pts) for (const p of state.points) test(p.x, p.y);
+  for (const e of state.entities){
+    if (e.type==='circle'){ test(e.cx, e.cy); test(e.cx+e.r, e.cy); test(e.cx-e.r, e.cy); test(e.cx, e.cy+e.r); test(e.cx, e.cy-e.r); }
+    else if (e.type==='rect'){
+      const vs = rectVerts(e);
+      for (const v of vs) test(v.x, v.y);
+    }
+    else if (e.pts) for (const v of e.pts) test(v.x, v.y);
+    else if (e.type==='text') test(e.x, e.y);
+  }
+  if (best) return best;
+  // 线上最近点：吸附到地物边线上的任意位置（不限于顶点）
+  let eD = tol, ePt = null;
+  const segTest = (a, b)=>{
+    const [ax,ay]=w2s(a.x,a.y), [bx,by]=w2s(b.x,b.y);
+    const L2=(bx-ax)*(bx-ax)+(by-ay)*(by-ay);
+    if (L2<1e-9) return;
+    let t=((sx-ax)*(bx-ax)+(sy-ay)*(by-ay))/L2;
+    t=t<0?0:(t>1?1:t);
+    const px=ax+t*(bx-ax), py=ay+t*(by-ay);
+    const d=Math.hypot(px-sx, py-sy);
+    if (d<eD){ eD=d; ePt=[px,py]; }
+  };
+  for (const e of state.entities){
+    if (e.type==='polyline'){
+      for (let i=0;i<e.pts.length-1;i++) segTest(e.pts[i], e.pts[i+1]);
+    } else if (e.type==='polygon'){
+      for (let i=0;i<e.pts.length;i++) segTest(e.pts[i], e.pts[(i+1)%e.pts.length]);
+    } else if (e.type==='rect'){
+      const vs = rectVerts(e);
+      for (let i=0;i<4;i++) segTest(vs[i], vs[(i+1)%4]);
+    } else if (e.type==='circle'){
+      const [cx,cy]=w2s(e.cx,e.cy);
+      const dx=sx-cx, dy=sy-cy, d=Math.hypot(dx,dy), Rs=e.r*state.view.scale;
+      if (d>1e-9 && Math.abs(d-Rs)<tol){
+        const px=cx+dx/d*Rs, py=cy+dy/d*Rs;
+        eD=Math.hypot(px-sx,py-sy); ePt=[px,py];
+      }
+    }
+  }
+  if (ePt){ const w = s2w(ePt[0], ePt[1]); return {x:w[0], y:w[1], kind:'edge'}; }
+  return null;
+}
+function rectVerts(e){
+  return [{x:e.x1,y:e.y1},{x:e.x2,y:e.y1},{x:e.x2,y:e.y2},{x:e.x1,y:e.y2}];
+}
+/* 统一取点：端点捕捉 > 线上捕捉 > 正交校正 > 自由。预览与落点共用，保证所见即所得 */
+function getDrawPoint(sx, sy){
+  const [wx, wy] = s2w(sx, sy);
+  const snapP = findSnap(sx, sy);
+  if (snapP) return { x:snapP.x, y:snapP.y, kind:snapP.kind, snapped:true };
+  const o = applyOrtho({x:wx, y:wy});
+  return { x:o.x, y:o.y, snapped:false };
+}
+/* 正交校正：相对当前绘制参考点（已完成顶点或第一角点）锁定水平/垂直 */
+function applyOrtho(wpt){
+  const d = state.drawing;
+  if (!d) return wpt;
+  const ref = (d.pts && d.pts.length) ? d.pts[d.pts.length-1] : d.p1;
+  if (!ref) return wpt;
+  if (!(state.orthoLock || state.shiftDown)) return wpt;
+  const dx = wpt.x-ref.x, dy = wpt.y-ref.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return {x:wpt.x, y:ref.y};   // 锁南北
+  return {x:ref.x, y:wpt.y};                                     // 锁东西
+}
+
+/* ================================================================
+   渲染
+   ================================================================ */
+function drawAll(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0,0,W,H);
+
+  /* ---- DTM 三角网 ---- */
+  if (state.layers.dtm && state.dtmTris.length){
+    ctx.strokeStyle = COLORS.dtm; ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const t of state.dtmTris){
+      const [x1,y1]=w2s(t.a.x,t.a.y), [x2,y2]=w2s(t.b.x,t.b.y), [x3,y3]=w2s(t.c.x,t.c.y);
+      ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3); ctx.closePath();
+    }
+    ctx.stroke();
+  }
+
+  /* ---- 坐标格网 ---- */
+  if (state.layers.grid){
+    const step = gridStep();
+    const tl = s2w(0, 0), br = s2w(W, H);          // tl=[北max,东min] br=[北min,东max]
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath();
+    for (let xv = Math.ceil(br[0]/step)*step; xv <= tl[0]+1e-9; xv += step){
+      const [, sy] = w2s(xv, 0);
+      ctx.moveTo(0, sy); ctx.lineTo(W, sy);
+    }
+    for (let yv = Math.ceil(tl[1]/step)*step; yv <= br[1]+1e-9; yv += step){
+      const [sx] = w2s(0, yv);
+      ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
+    }
+    ctx.stroke();
+  }
+
+  /* ---- 土方填挖着色 ---- */
+  if (state.layers.fill && state.fillGrid){
+    for (const c of state.fillGrid.cells){
+      const [x1,y1] = w2s(c.x1, c.y1), [x2,y2] = w2s(c.x2, c.y2);
+      ctx.fillStyle = c.dh>0 ? 'rgba(255,80,80,0.22)' : 'rgba(90,139,255,0.22)';
+      ctx.fillRect(Math.min(x1,x2), Math.min(y1,y2), Math.abs(x2-x1), Math.abs(y2-y1));
+    }
+  }
+
+  /* ---- 等高线 ---- */
+  if (state.layers.contour && state.contours.length){
+    const intv = parseFloat(document.getElementById('contourInt').value) || 2;
+    // 首曲线
+    ctx.strokeStyle = COLORS.contour; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const c of state.contours){
+      const idx = Math.round(c.h/intv);
+      if (idx % 5 === 0) continue;    // 计曲线单独画
+      const [x0,y0] = w2s(c.pts[0].x, c.pts[0].y);
+      ctx.moveTo(x0,y0);
+      for (let i=1;i<c.pts.length;i++){ const [x,y]=w2s(c.pts[i].x,c.pts[i].y); ctx.lineTo(x,y); }
+    }
+    ctx.stroke();
+    // 计曲线（加粗）
+    ctx.strokeStyle = COLORS.contourIdx; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (const c of state.contours){
+      if (Math.round(c.h/intv) % 5 !== 0) continue;
+      const [x0,y0] = w2s(c.pts[0].x, c.pts[0].y);
+      ctx.moveTo(x0,y0);
+      for (let i=1;i<c.pts.length;i++){ const [x,y]=w2s(c.pts[i].x,c.pts[i].y); ctx.lineTo(x,y); }
+    }
+    ctx.stroke();
+    // 计曲线高程注记（背景遮挡）
+    ctx.font = '10px "Microsoft YaHei"';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    for (const c of state.contours){
+      if (Math.round(c.h/intv) % 5 !== 0) continue;
+      let total=0; const segLens=[];
+      for (let i=1;i<c.pts.length;i++){
+        const L = Math.hypot(c.pts[i].x-c.pts[i-1].x, c.pts[i].y-c.pts[i-1].y)*state.view.scale;
+        segLens.push(L); total += L;
+      }
+      if (total < 80) continue;
+      let acc = 0;
+      for (let i=0;i<segLens.length;i++){
+        acc += segLens[i];
+        if (acc >= total/2){
+          const [sx,sy] = w2s(c.pts[i+1] ? (c.pts[i].x+c.pts[i+1].x)/2 : c.pts[i].x,
+                             c.pts[i+1] ? (c.pts[i].y+c.pts[i+1].y)/2 : c.pts[i].y);
+          const label = c.h.toFixed(1);
+          const wtxt = ctx.measureText(label).width;
+          ctx.fillStyle = COLORS.bg;
+          ctx.fillRect(sx-wtxt/2-2, sy-7, wtxt+4, 14);
+          ctx.fillStyle = COLORS.contourIdx;
+          ctx.fillText(label, sx, sy);
+          break;
+        }
+      }
+    }
+  }
+
+  /* ---- 地物 ---- */
+  if (state.layers.feature){
+    for (const e of state.entities){
+      if (e.type==='text') continue;
+      drawEntity(e, false);
+    }
+  }
+  /* ---- 文字注记 ---- */
+  if (state.layers.text){
+    for (const e of state.entities){
+      if (e.type!=='text') continue;
+      const [sx,sy] = w2s(e.x, e.y);
+      const px = Math.max(2, (e.size||2) * state.view.scale);
+      ctx.font = px+'px "Microsoft YaHei"';
+      ctx.fillStyle = e===state.selection ? COLORS.sel : COLORS.text;
+      ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+      ctx.fillText(e.content, sx, sy);
+    }
+  }
+
+  /* ---- 展点 ---- */
+  if (state.layers.pts){
+    ctx.font = '8px Consolas,monospace';
+    for (const p of state.points){
+      const [sx,sy] = w2s(p.x, p.y);
+      if (sx<-30||sx>W+30||sy<-30||sy>H+30) continue;
+      // 十字丝
+      ctx.strokeStyle = COLORS.point; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx-4, sy); ctx.lineTo(sx+4, sy);
+      ctx.moveTo(sx, sy-4); ctx.lineTo(sx, sy+4);
+      ctx.stroke();
+      ctx.fillStyle = COLORS.point;
+      ctx.beginPath(); ctx.arc(sx, sy, 1.1, 0, Math.PI*2); ctx.fill();
+      // 点号
+      if (state.layers.ptname){
+        ctx.fillStyle = COLORS.name;
+        ctx.textAlign='left'; ctx.textBaseline='bottom';
+        ctx.fillText(p.name, sx+5, sy-3);
+      }
+      // 高程
+      if (state.layers.elev && isFinite(p.h)){
+        ctx.fillStyle = COLORS.elev;
+        ctx.textAlign='left'; ctx.textBaseline='top';
+        ctx.fillText(p.h.toFixed(2), sx+5, sy+3);
+      }
+    }
+  }
+
+  /* ---- 绘制预览 ---- */
+  if (state.drawing && state.mouseW){
+    const d = state.drawing;
+    ctx.strokeStyle = COLORS.preview; ctx.lineWidth = 1.3;
+    if (d.type==='polyline' || d.type==='polygon' || d.type==='area'){
+      ctx.beginPath();
+      if (d.pts.length){
+        const [x0,y0]=w2s(d.pts[0].x, d.pts[0].y); ctx.moveTo(x0,y0);
+        for (let i=1;i<d.pts.length;i++){ const [x,y]=w2s(d.pts[i].x,d.pts[i].y); ctx.lineTo(x,y); }
+        ctx.lineTo(...w2s(state.mouseW.x, state.mouseW.y));
+        if (d.type==='polygon'||d.type==='area') ctx.closePath();
+        ctx.stroke();
+        // 顶点标记
+        for (const v of d.pts){ const [x,y]=w2s(v.x,v.y); ctx.fillStyle=COLORS.preview; ctx.fillRect(x-2,y-2,4,4); }
+      }
+    } else if (d.type==='circle'){
+      const r = Math.hypot(state.mouseW.x-d.p1.x, state.mouseW.y-d.p1.y);
+      const [cx0,cy0]=w2s(d.p1.x,d.p1.y);
+      ctx.beginPath(); ctx.arc(cx0, cy0, r*state.view.scale, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+  // 修正矩形预览（上面 placeholder 处理）
+  if (state.drawing && state.drawing.type==='rect' && state.mouseW){
+    const [x1,y1]=w2s(state.drawing.p1.x, state.drawing.p1.y);
+    const [x2,y2]=w2s(state.mouseW.x, state.mouseW.y);
+    ctx.strokeStyle = COLORS.preview; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.rect(Math.min(x1,x2), Math.min(y1,y2), Math.abs(x2-x1), Math.abs(y2-y1)); ctx.stroke();
+  }
+
+  /* ---- 查询临时图形 ---- */
+  if (state.queryTemp){
+    const q = state.queryTemp;
+    ctx.strokeStyle = '#e8c86a'; ctx.lineWidth = 1.4;
+    ctx.setLineDash([6,4]);
+    ctx.beginPath();
+    const [x0,y0]=w2s(q.pts[0].x,q.pts[0].y); ctx.moveTo(x0,y0);
+    for (let i=1;i<q.pts.length;i++){ const [x,y]=w2s(q.pts[i].x,q.pts[i].y); ctx.lineTo(x,y); }
+    if (state.mouseW && q.type!=='done') ctx.lineTo(...w2s(state.mouseW.x, state.mouseW.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const v of q.pts){ const [x,y]=w2s(v.x,v.y); ctx.fillStyle='#e8c86a'; ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
+    if (q.type==='area'){ ctx.fillStyle='rgba(232,200,106,0.12)'; ctx.beginPath();
+      const [ax,ay]=w2s(q.pts[0].x,q.pts[0].y); ctx.moveTo(ax,ay);
+      for (let i=1;i<q.pts.length;i++){ const [x,y]=w2s(q.pts[i].x,q.pts[i].y); ctx.lineTo(x,y); }
+      if (state.mouseW) ctx.lineTo(...w2s(state.mouseW.x,state.mouseW.y));
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  /* ---- 选中高亮 ---- */
+  if (state.selection){
+    ctx.strokeStyle = COLORS.sel; ctx.lineWidth = 1.6;
+    const e = state.selection;
+    if (e.name !== undefined){
+      // 展点：方框 + 圆圈高亮
+      const [sx,sy]=w2s(e.x,e.y);
+      ctx.strokeRect(sx-7, sy-7, 14, 14);
+      ctx.beginPath(); ctx.arc(sx, sy, 10.5, 0, Math.PI*2); ctx.stroke();
+    } else if (e.type==='text'){
+      const [sx,sy]=w2s(e.x,e.y);
+      const px = Math.max(2,(e.size||2)*state.view.scale);
+      ctx.font = px+'px "Microsoft YaHei"'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+      ctx.fillStyle = COLORS.sel; ctx.fillText(e.content, sx, sy);
+    } else {
+      // 单独重绘一次选中实体
+      drawEntity(e, true);
+      // 端点方框
+      const marks = [];
+      if (e.type==='circle') marks.push([e.cx,e.cy]);
+      else if (e.type==='rect') rectVerts(e).forEach(v=>marks.push([v.x,v.y]));
+      else if (e.pts) e.pts.forEach(v=>marks.push([v.x,v.y]));
+      ctx.fillStyle = COLORS.sel;
+      for (const [mx,my] of marks){ const [x,y]=w2s(mx,my); ctx.fillRect(x-3,y-3,6,6); }
+    }
+  }
+
+  /* ---- 捕捉标记：端点=黄方框，线上=黄圆圈 ---- */
+  if (state.snapMark){
+    const [x,y] = w2s(state.snapMark.x, state.snapMark.y);
+    ctx.strokeStyle = COLORS.snap; ctx.lineWidth = 1.5;
+    if (state.snapMark.kind === 'edge'){
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI*2); ctx.stroke();
+    } else {
+      ctx.strokeRect(x-5, y-5, 10, 10);
+    }
+  }
+
+  scaleText();
+  scheduleDraftSave();
+}
+function drawEntity(e, selected){
+  ctx.strokeStyle = selected ? COLORS.sel : (e.type==='polygon' ? COLORS.poly : COLORS.line);
+  ctx.lineWidth = selected ? 1.8 : (e.type==='polygon' ? 1.5 : 1.2);
+  if (e.type==='polyline'){
+    ctx.strokeStyle = selected ? COLORS.sel : '#e8c86a';   // 道路按图式用黄色
+    ctx.lineWidth = selected ? 1.8 : 2;
+    ctx.beginPath();
+    const [x0,y0]=w2s(e.pts[0].x,e.pts[0].y); ctx.moveTo(x0,y0);
+    for (let i=1;i<e.pts.length;i++){ const [x,y]=w2s(e.pts[i].x,e.pts[i].y); ctx.lineTo(x,y); }
+    ctx.stroke();
+  } else if (e.type==='polygon'){
+    ctx.beginPath();
+    const [x0,y0]=w2s(e.pts[0].x,e.pts[0].y); ctx.moveTo(x0,y0);
+    for (let i=1;i<e.pts.length;i++){ const [x,y]=w2s(e.pts[i].x,e.pts[i].y); ctx.lineTo(x,y); }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(77,208,225,0.10)';
+    ctx.fill(); ctx.stroke();
+  } else if (e.type==='rect'){
+    const [x1,y1]=w2s(e.x1,e.y1), [x2,y2]=w2s(e.x2,e.y2);
+    ctx.beginPath(); ctx.rect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+    ctx.fillStyle='rgba(77,208,225,0.10)'; ctx.fill(); ctx.stroke();
+  } else if (e.type==='circle'){
+    const [cx,cy]=w2s(e.cx,e.cy);
+    ctx.beginPath(); ctx.arc(cx,cy,e.r*state.view.scale,0,Math.PI*2);
+    ctx.stroke();
+  }
+}
+
+/* ---------------- 统计 ---------------- */
+function updateStat(){
+  const nLine = state.entities.filter(e=>e.type==='polyline').length;
+  const nPoly = state.entities.filter(e=>e.type==='polygon'||e.type==='rect').length;
+  const nCir  = state.entities.filter(e=>e.type==='circle').length;
+  const nTxt  = state.entities.filter(e=>e.type==='text').length;
+  document.getElementById('statInfo').innerHTML =
+    '展点：'+state.points.length+' 个<br>折线：'+nLine+' · 面：'+(nPoly)+' · 圆：'+nCir+'<br>注记：'+nTxt+' · 等高线：'+state.contours.length+' 条';
+}
+
+/* ================================================================
+   撤销 / 重做 / 编辑 / 点定位
+   ================================================================ */
+function snapshotString(){
+  return JSON.stringify({
+    points:state.points, entities:state.entities, contours:state.contours,
+    dtmTris:state.dtmTris, fillGrid:state.fillGrid, layers:state.layers
+  });
+}
+function applySnapshot(o){
+  state.points = o.points || [];
+  state.entities = o.entities || [];
+  state.contours = o.contours || [];
+  state.dtmTris = o.dtmTris || [];
+  state.fillGrid = o.fillGrid || null;
+  if (o.layers) state.layers = Object.assign({}, state.layers, o.layers);
+  state.showDTM = !!state.layers.dtm;
+  state.selection = null; state.drawing = null; state.queryTemp = null;
+  syncLayerChecks();
+  drawAll(); updateStat();
+}
+function pushUndo(){
+  state.undoStack.push(snapshotString());
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  state.redoStack = [];          // 新操作使重做栈失效
+}
+function undo(){
+  const s = state.undoStack.pop();
+  if (!s){ toast('没有可撤销的操作'); return; }
+  state.redoStack.push(snapshotString());
+  if (state.redoStack.length > 50) state.redoStack.shift();
+  applySnapshot(JSON.parse(s));
+  toast('已撤销（Ctrl+Y 可重做）');
+}
+function redo(){
+  const s = state.redoStack.pop();
+  if (!s){ toast('没有可重做的操作'); return; }
+  state.undoStack.push(snapshotString());
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  applySnapshot(JSON.parse(s));
+  toast('已重做');
+}
+function deleteSelection(){
+  if (!state.selection){ toast('请先单击选择一个对象'); return; }
+  pushUndo();
+  const i = state.entities.indexOf(state.selection);
+  if (i >= 0) state.entities.splice(i,1);
+  else {
+    const j = state.points.indexOf(state.selection);
+    if (j >= 0) state.points.splice(j,1);
+  }
+  state.selection = null;
+  drawAll(); updateStat();
+  toast('已删除选中对象');
+}
+function translateEntity(o, dx, dy){
+  if (o.type==='circle'){ o.cx+=dx; o.cy+=dy; }
+  else if (o.type==='rect'){ o.x1+=dx; o.y1+=dy; o.x2+=dx; o.y2+=dy; }
+  else if (o.type==='text'){ o.x+=dx; o.y+=dy; }
+  else if (Array.isArray(o.pts)) o.pts.forEach(v=>{ v.x+=dx; v.y+=dy; });
+  else if (isFinite(o.x) && isFinite(o.y)){ o.x+=dx; o.y+=dy; }
+}
+function uniquePointName(base){
+  const used = new Set(state.points.map(p=>String(p.name)));
+  const root = String(base).replace(/_副本\d*$/,'');
+  let name = root+'_副本';
+  let i = 2;
+  while (used.has(name)){ name = root+'_副本'+(i++); }
+  return name;
+}
+function askOffset(title, note, btnText, onApply){
+  openCalc(title, note,
+    sec('偏移量（米）') +
+    '<label for="off_dx">ΔX（北）</label>' +
+    '<input id="off_dx" type="number" step="any" placeholder="向北为正">' +
+    '<label for="off_dy">ΔY（东）</label>' +
+    '<input id="off_dy" type="number" step="any" placeholder="向东为正">',
+    ()=>{
+      const dx = fv('off_dx'), dy = fv('off_dy');
+      if (!isFinite(dx) || !isFinite(dy)) return badInput();
+      if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return showOut(['✕ 偏移量不能同时为 0，请输入 ΔX 或 ΔY'], null);
+      onApply(dx, dy);
+    }, btnText);
+}
+function editSelection(kind){
+  const obj = state.selection;
+  if (!obj){
+    toast('请先用「选择」工具单击要'+(kind==='move'?'移动':'复制')+'的展点或地物');
+    return;
+  }
+  const isMove = kind === 'move';
+  askOffset(
+    isMove ? '移动选中对象' : '复制选中对象',
+    '当前选中：'+describeEntity(obj)+'。<br>输入偏移量（单位：米；北坐标 X、东坐标 Y 增大方向为正）。'+
+      (isMove ? '' : '复制后新对象自动成为选中对象。')+
+      '<br>注：修改展点后，如已生成等高线请重新生成以更新。',
+    isMove ? '移 动' : '复 制',
+    (dx, dy)=>{
+      closeModal(calcMask);
+      pushUndo();
+      let target = obj;
+      if (isMove){
+        translateEntity(obj, dx, dy);
+      } else {
+        target = JSON.parse(JSON.stringify(obj));
+        translateEntity(target, dx, dy);
+        if (target.name !== undefined){
+          target.name = uniquePointName(target.name);
+          state.points.push(target);
+        } else {
+          state.entities.push(target);
+        }
+        state.selection = target;
+      }
+      drawAll(); updateStat();
+      const sign = v => (v>=0?'+':'') + v.toFixed(3);
+      showResult(isMove ? '已移动对象' : '已复制对象', [
+        describeEntity(target),
+        'ΔX = '+sign(dx)+' m　ΔY = '+sign(dy)+' m'
+      ]);
+      toast((isMove ? '已移动' : '已复制')+'：ΔX='+sign(dx)+'，ΔY='+sign(dy));
+    }
+  );
+}
+function locatePoint(){
+  const input = document.getElementById('locateName');
+  const q = input.value.trim();
+  if (!q){ toast('请输入要定位的点号'); input.focus(); return; }
+  if (!state.points.length){ toast('当前没有展点，请先打开坐标文件或加载示例数据'); return; }
+  const exact = state.points.find(p=>String(p.name)===q);
+  const matches = exact ? [exact] : state.points.filter(p=>String(p.name).toLowerCase().includes(q.toLowerCase()));
+  const p = matches[0];
+  if (!p){ toast('未找到点号「'+q+'」'); return; }
+  if (state.tool !== 'select') setTool('select');
+  state.layers.pts = true; state.layers.ptname = true;
+  state.view.cx = p.x; state.view.cy = p.y;
+  if (state.view.scale < 2) state.view.scale = 2;
+  state.selection = p;
+  syncLayerChecks(); drawAll();
+  toast((exact ? '已定位展点 ' : '匹配 '+matches.length+' 个点，已定位 ') + p.name +
+    '：X=' + (+p.x).toFixed(3) + '，Y=' + (+p.y).toFixed(3) + (isFinite(p.h) ? '，H=' + (+p.h).toFixed(2) : ''));
+}
+
+/* ================================================================
+   鼠标交互
+   ================================================================ */
+let panning = false, panStart = null, dragStart = null;
+
+cv.addEventListener('contextmenu', e=>{
+  e.preventDefault();
+  // 右键结束绘制 / 面积查询
+  if (finishArea()) return;
+  if (state.drawing && ['polyline','polygon','area'].includes(state.drawing.type)) finishDraw();
+});
+cv.addEventListener('mousedown', e=>{
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  if (e.button === 1){          // 中键平移
+    panning = true; panStart = {sx, sy, cx:state.view.cx, cy:state.view.cy};
+    e.preventDefault(); return;
+  }
+  if (e.button !== 0) return;
+  const pt = getDrawPoint(sx, sy);   // 与预览共用同一取点逻辑，所见即所得
+
+  if (state.tool === 'pan'){ panning = true; panStart = {sx, sy, cx:state.view.cx, cy:state.view.cy}; return; }
+  if (state.tool === 'select'){ doSelect(sx, sy); return; }
+
+  // ---- 各绘制工具 ----
+  const d = state.drawing;
+  switch (state.tool){
+    case 'polyline':
+      if (!d || d.type!=='polyline'){ pushUndo(); state.drawing = {type:'polyline', pts:[pt]}; }
+      else state.drawing.pts.push(pt);
+      break;
+    case 'polygon':
+      if (!d || d.type!=='polygon'){ pushUndo(); state.drawing = {type:'polygon', pts:[pt]}; }
+      else state.drawing.pts.push(pt);
+      break;
+    case 'rect':
+      if (!d || d.type!=='rect'){ pushUndo(); state.drawing = {type:'rect', p1:pt}; }
+      else {
+        state.entities.push({type:'rect', x1:d.p1.x, y1:d.p1.y, x2:pt.x, y2:pt.y});
+        state.drawing = null;
+      }
+      break;
+    case 'circle':
+      if (!d || d.type!=='circle'){ pushUndo(); state.drawing = {type:'circle', p1:pt}; }
+      else {
+        const r = Math.hypot(pt.x-d.p1.x, pt.y-d.p1.y);
+        if (r > 1e-6) state.entities.push({type:'circle', cx:d.p1.x, cy:d.p1.y, r});
+        state.drawing = null;
+      }
+      break;
+    case 'text': {
+      const content = prompt('请输入注记内容：');
+      if (content && content.trim()){
+        pushUndo();
+        state.entities.push({type:'text', x:pt.x, y:pt.y, content:content.trim(), size:2});
+        updateStat();
+      }
+      break;
+    }
+    case 'dist':
+      if (!state.queryTemp || state.queryTemp.type!=='dist'){
+        state.queryTemp = {type:'dist', pts:[pt]};
+      } else if (state.queryTemp.pts.length === 1){
+        state.queryTemp.pts.push(pt);
+        state.queryTemp.type = 'done';
+        reportDist(state.queryTemp.pts[0], pt);
+        setTimeout(()=>{ if(state.queryTemp && state.queryTemp.type==='done'){ state.queryTemp=null; drawAll(); } }, 6000);
+      }
+      break;
+    case 'area':
+      if (!state.queryTemp || state.queryTemp.type!=='area'){ state.queryTemp = {type:'area', pts:[pt]}; }
+      else state.queryTemp.pts.push(pt);
+      break;
+  }
+  drawAll();
+});
+cv.addEventListener('mousemove', e=>{
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  const [wx, wy] = s2w(sx, sy);
+  state.rawMouseW = {x:wx, y:wy};
+
+  if (panning){
+    const dx = sx-panStart.sx, dy = sy-panStart.sy;
+    state.view.cx = panStart.cx + dy/state.view.scale;   // 鼠标向下拖 → 视野向北移
+    state.view.cy = panStart.cy - dx/state.view.scale;
+    drawAll(); return;
+  }
+  // 捕捉（端点12px、线上最近点）→ 未吸附时正交校正；预览与落点共用 getDrawPoint
+  if (['polyline','polygon','rect','circle','text','dist','area'].includes(state.tool)){
+    const p = getDrawPoint(sx, sy);
+    state.snapMark = p.snapped ? p : null;
+    state.mouseW = p;
+  } else { state.snapMark = null; state.mouseW = {x:wx, y:wy}; }
+
+  const sb = state.snapMark ? (state.snapMark.kind==='edge' ? '  [已吸附·线上]' : '  [已吸附·端点]')
+           : (state.orthoLock||state.shiftDown ? '  [正交]' : '');
+  document.getElementById('sbCoord').textContent =
+    'X(北): '+state.mouseW.x.toFixed(3)+'   Y(东): '+state.mouseW.y.toFixed(3)+sb;
+  drawAll();
+});
+cv.addEventListener('mouseup', e=>{
+  if (e.button===1 || state.tool==='pan') panning = false;
+});
+cv.addEventListener('mouseleave', ()=>{
+  state.mouseW = null; state.snapMark = null; drawAll();
+});
+cv.addEventListener('dblclick', e=>{
+  e.preventDefault();
+  if (finishArea()) return;
+  if (state.drawing && ['polyline','polygon','area'].includes(state.drawing.type)){
+    // 双击最后一个点由 dblclick 前的 click 已计入，去掉重复的点
+    finishDraw();
+  } else if (e.button===0){
+    // 双击画布空白：全图显示
+  }
+});
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  const [wx, wy] = s2w(sx, sy);                 // 缩放前鼠标下的世界坐标
+  const factor = Math.pow(1.15, -Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY)/60, 3));
+  state.view.scale = Math.min(Math.max(state.view.scale * factor, 0.02), 5000);
+  // 精确反解中心，使该世界点仍映射到鼠标屏幕位置（不漂移）
+  state.view.cx = wx - (H/2 - sy)/state.view.scale;
+  state.view.cy = wy - (sx - W/2)/state.view.scale;
+  drawAll();
+}, {passive:false});
+
+/* ---------------- 键盘 ---------------- */
+document.addEventListener('keydown', e=>{
+  // 模态框打开时：Esc 关闭、Tab 圈定，且不触发画布快捷键
+  const openMask = calcMask.style.display==='flex' ? calcMask
+                 : (helpMask.style.display==='flex' ? helpMask : null);
+  if (openMask){
+    if (e.key === 'Escape'){ e.preventDefault(); closeModal(openMask); return; }
+    if (e.key === 'Tab'){
+      const box = openMask === calcMask ? calcBox : helpBox;
+      const f = focusables(box);
+      if (!f.length){ e.preventDefault(); return; }
+      const first = f[0], last = f[f.length-1], ae = document.activeElement;
+      if (e.shiftKey && (ae===first || ae===box || !box.contains(ae))){ e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (ae===last || ae===box || !box.contains(ae))){ e.preventDefault(); first.focus(); }
+      return;
+    }
+    return;
+  }
+  if (e.target.tagName==='INPUT') return;
+  if (e.key === 'F8'){                    // 正交锁定开关（CAD惯例）
+    e.preventDefault();
+    state.orthoLock = !state.orthoLock;
+    toast('正交模式：' + (state.orthoLock ? '开（线段锁定水平/垂直）' : '关'));
+    drawAll(); return;
+  }
+  if (e.key === 'Shift'){ state.shiftDown = true; }
+  if (e.key === 'Escape'){
+    state.drawing = null; state.queryTemp = null; state.selection = null; drawAll();
+  } else if (e.key === 'Enter'){
+    if (!finishArea() && state.drawing && ['polyline','polygon','area'].includes(state.drawing.type)) finishDraw();
+  } else if (e.key === 'Delete'){
+    deleteSelection();
+  } else if ((e.ctrlKey||e.metaKey) && !e.altKey &&
+             ((e.key==='y'||e.key==='Y') || ((e.key==='z'||e.key==='Z') && e.shiftKey))){
+    e.preventDefault(); redo();
+  } else if ((e.ctrlKey||e.metaKey) && (e.key==='z'||e.key==='Z')){
+    e.preventDefault(); undo();
+  } else if ((e.ctrlKey||e.metaKey) && (e.key==='d'||e.key==='D')){
+    e.preventDefault(); editSelection('copy');
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='m'||e.key==='M')){
+    editSelection('move');
+  } else if ((e.key==='x'||e.key==='X') && state.drawing &&
+             (state.drawing.type==='polyline'||state.drawing.type==='polygon')){
+    // 键盘输入坐标精确加点（鼠标永远点不准，键入才准）
+    const s = prompt('输入坐标（X北,Y东，米，逗号分隔）：', '');
+    if (s && s.trim()){
+      const parts = s.trim().split(/[,，\s]+/).map(parseFloat);
+      if (parts.length>=2 && isFinite(parts[0]) && isFinite(parts[1])){
+        state.drawing.pts.push({x:parts[0], y:parts[1]});
+        drawAll();
+        toast('已加入顶点 X='+parts[0].toFixed(2)+' Y='+parts[1].toFixed(2));
+      } else toast('格式应为：X北,Y东，例如 1023.456,2048.123');
+    }
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey){
+    const map = { s:'select', p:'pan', l:'polyline', g:'polygon', r:'rect', c:'circle', t:'text', d:'dist', a:'area' };
+    const t = map[e.key.toLowerCase()];
+    if (t) setTool(t);
+  }
+});
+document.addEventListener('keyup', e=>{
+  if (e.key === 'Shift'){ state.shiftDown = false; }
+});
+cv.addEventListener('auxclick', e=>{ if(e.button===1){ e.preventDefault(); fitView(); } });
+
+/* ---------------- 绘制结束 ---------------- */
+function finishArea(){
+  const q = state.queryTemp;
+  if (!q || q.type!=='area') return false;
+  // 双击会先触发一次 click，去掉重复末点
+  while (q.pts.length >= 2){
+    const a = q.pts[q.pts.length-1], b = q.pts[q.pts.length-2];
+    if (Math.abs(a.x-b.x)<1e-9 && Math.abs(a.y-b.y)<1e-9) q.pts.pop(); else break;
+  }
+  if (q.pts.length >= 3) reportArea(q.pts);
+  else toast('面积查询至少需要 3 个界址点');
+  state.queryTemp = null;
+  drawAll();
+  return true;
+}
+function finishDraw(){
+  const d = state.drawing;
+  if (!d) return;  // 双击结束前，剔除 click 事件重复写入的末点
+  if (d.pts && d.pts.length >= 2){
+    const a = d.pts[d.pts.length-1], b = d.pts[d.pts.length-2];
+    if (Math.abs(a.x-b.x)<1e-9 && Math.abs(a.y-b.y)<1e-9) d.pts.pop();
+  }
+  if (d.type==='polyline'){
+    if (d.pts.length >= 2) state.entities.push({type:'polyline', pts:d.pts});
+  } else if (d.type==='polygon'){
+    if (d.pts.length >= 3) state.entities.push({type:'polygon', pts:d.pts});
+  } else if (d.type==='area'){
+    if (d.pts.length >= 3) reportArea(d.pts);
+    state.queryTemp = null;
+  }
+  state.drawing = null;
+  drawAll(); updateStat();
+}
+
+/* ---------------- 选择 ---------------- */
+function doSelect(sx, sy){
+  const tol = 7 / state.view.scale;   // 世界容差
+  const [wx, wy] = s2w(sx, sy);       // 直接用点击屏幕坐标求世界坐标，避免依赖上次 mousemove
+  const wpt = {x:wx, y:wy};
+  let hit = null;
+  // 优先选文字
+  for (const e of state.entities){
+    if (e.type!=='text') continue;
+    const [px,py] = w2s(e.x, e.y);
+    if (Math.hypot(px-sx, py-sy) < 25) { hit = e; break; }
+  }
+  if (!hit) for (const e of state.entities){
+    if (e.type==='circle'){
+      const d = Math.abs(Math.hypot(wpt.x-e.cx, wpt.y-e.cy) - e.r);
+      if (d < tol) { hit = e; break; }
+    } else if (e.type==='rect'){
+      const vs = rectVerts(e);
+      for (let i=0;i<4;i++){
+        if (distPtSeg(wpt, vs[i], vs[(i+1)%4]) < tol){ hit = e; break; }
+      }
+      if (hit) break;
+    } else if (e.pts){
+      for (let i=0;i<e.pts.length-1;i++){
+        if (distPtSeg(wpt, e.pts[i], e.pts[i+1]) < tol){ hit = e; break; }
+      }
+      if (e.type==='polygon' && !hit && e.pts.length>=3){
+        if (distPtSeg(wpt, e.pts[e.pts.length-1], e.pts[0]) < tol) hit = e;
+      }
+      if (hit) break;
+    }
+  }
+  // 展点
+  if (!hit) for (const p of state.points){
+    const [px,py] = w2s(p.x, p.y);
+    if (Math.hypot(px-sx, py-sy) < 7){ hit = p; break; }
+  }
+  state.selection = hit;
+  drawAll();
+  if (hit) toast('已选中：'+describeEntity(hit)+'（M 移动 / Ctrl+D 复制 / Delete 删除）');
+}
+function distPtSeg(p, a, b){
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const L2 = dx*dx+dy*dy;
+  if (L2 < 1e-12) return Math.hypot(p.x-a.x, p.y-a.y);
+  let t = ((p.x-a.x)*dx + (p.y-a.y)*dy) / L2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy));
+}
+function polyLen(pts){
+  let L = 0;
+  for (let i=1;i<pts.length;i++) L += Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+  return L;
+}
+function describeEntity(e){
+  if (e.name !== undefined) return '展点 '+e.name+'（X='+(+e.x).toFixed(3)+' Y='+(+e.y).toFixed(3)+(isFinite(e.h)?' H='+(+e.h).toFixed(2):'')+'）';
+  if (e.type==='text') return '注记「'+e.content+'」';
+  if (e.type==='polyline') return '折线（'+e.pts.length+' 点，长 '+polyLen(e.pts).toFixed(2)+' m）';
+  if (e.type==='polygon') return '多边形（'+e.pts.length+' 点，面积 '+polyArea(e.pts).toFixed(2)+' ㎡，周长 '+polyPerim(e.pts).toFixed(2)+' m）';
+  if (e.type==='rect') return '矩形（'+Math.abs(e.x2-e.x1).toFixed(2)+'×'+Math.abs(e.y2-e.y1).toFixed(2)+' m，面积 '+Math.abs((e.x2-e.x1)*(e.y2-e.y1)).toFixed(2)+' ㎡）';
+  if (e.type==='circle') return '圆（半径 '+e.r.toFixed(2)+' m，面积 '+(Math.PI*e.r*e.r).toFixed(2)+' ㎡）';
+  return '实体';
+}
+
+/* ---------------- 查询计算 ---------------- */
+function fmtDMS(deg){
+  // 先按 0.1″ 取整再拆分，避免出现 29°59′60.0″
+  let t = Math.round(Math.abs(deg)*36000);
+  const sign = deg < 0 && t > 0 ? '-' : '';
+  const d = Math.floor(t/36000); t -= d*36000;
+  const m = Math.floor(t/600); const s = (t - m*600)/10;
+  return sign+d+'°'+String(m).padStart(2,'0')+'′'+s.toFixed(1).padStart(4,'0')+'″';
+}
+function reportDist(p1, p2){
+  const dist = Math.hypot(p2.x-p1.x, p2.y-p1.y);
+  const dx = p2.x-p1.x, dy = p2.y-p1.y;
+  let az = Math.atan2(dy, dx) * 180/Math.PI;
+  if (az < 0) az += 360;
+  const dH = (isFinite(p1.h) && isFinite(p2.h)) ? (p2.h-p1.h) : null;
+  showResult('距离 / 方位角查询', [
+    'ΔX = '+(dx>=0?'+':'')+dx.toFixed(3)+' m　ΔY = '+(dy>=0?'+':'')+dy.toFixed(3)+' m',
+    '水平距离 D = '+dist.toFixed(3)+' m',
+    '坐标方位角 α = '+fmtDMS(az),
+    dH!==null ? '高差 h = '+(dH>=0?'+':'')+dH.toFixed(3)+' m' : ''
+  ].filter(Boolean));
+}
+function polyArea(pts){
+  let s = 0;
+  for (let i=0;i<pts.length;i++){
+    const j = (i+1)%pts.length;
+    s += pts[i].x*pts[j].y - pts[j].x*pts[i].y;
+  }
+  return Math.abs(s)/2;
+}
+function polyPerim(pts){
+  let L = 0;
+  for (let i=0;i<pts.length;i++){
+    const j = (i+1)%pts.length;
+    L += Math.hypot(pts[j].x-pts[i].x, pts[j].y-pts[i].y);
+  }
+  return L;
+}
+function reportArea(pts){
+  const A = polyArea(pts), P = polyPerim(pts);
+  showResult('面积 / 周长查询', [
+    '界址点数：'+pts.length,
+    '面积 S = '+A.toFixed(2)+' ㎡（'+(A/666.67).toFixed(4)+' 亩）',
+    '周长 C = '+P.toFixed(2)+' m'
+  ]);
+}
+
+/* ================================================================
+   文件 IO
+   ================================================================ */
+function parseDat(text){
+  const out = [];
+  const errors = [];
+  const lines = text.split(/\r?\n/);
+  for (let i=0;i<lines.length;i++){
+    const ln = lines[i].trim();
+    if (!ln || ln.startsWith('#') || ln.startsWith('//')) continue;   // 跳过注释行
+    // 支持逗号/分号/制表符/空格分隔；4 列=点名,Y,X,H；5 列=点名,编码,Y,X,H
+    const parts = /[,\t;，；]/.test(ln)
+      ? ln.split(/[,\t;，；]/).map(s=>s.trim())
+      : ln.split(/\s+/);
+    if (parts.length < 4 || !parts[0]){
+      if (errors.length < 3) errors.push('第 '+(i+1)+' 行：列数不足（需要 4 或 5 列）');
+      continue;
+    }
+    let name, code='', y, x, h;
+    if (parts.length >= 5){
+      name = parts[0]; code = parts[1] || '';
+      y = parseFloat(parts[2]); x = parseFloat(parts[3]); h = parseFloat(parts[4]);
+    } else {
+      name = parts[0];
+      y = parseFloat(parts[1]); x = parseFloat(parts[2]); h = parseFloat(parts[3]);
+    }
+    if (!isFinite(x) || !isFinite(y)){
+      if (errors.length < 3) errors.push('第 '+(i+1)+' 行：坐标不是有效数字');
+      continue;
+    }
+    out.push({ name, code, x, y, h: isFinite(h)?h:NaN });
+  }
+  parseDat.lastErrors = errors;
+  return out;
+}
+function exportDat(){
+  if (!state.points.length){ toast('没有展点可导出'); return; }
+  const txt = state.points.map(p=>
+    p.name+','+(p.code||'')+','+p.y.toFixed(3)+','+p.x.toFixed(3)+','+(isFinite(p.h)?p.h.toFixed(3):'')
+  ).join('\r\n');
+  download('坐标数据.dat', txt, 'text/plain');
+  toast('已导出 '+state.points.length+' 个点的坐标文件');
+}
+function exportCSV(){
+  if (!state.points.length){ toast('没有展点可导出'); return; }
+  const esc = v => {
+    const s = String(v);
+    return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  };
+  const rows = [['点号','编码','X(北)','Y(东)','H(高程)'].join(',')];
+  for (const p of state.points){
+    rows.push([
+      esc(p.name), esc(p.code||''),
+      (+p.x).toFixed(3), (+p.y).toFixed(3),
+      isFinite(p.h) ? (+p.h).toFixed(3) : ''
+    ].join(','));
+  }
+  download('点坐标表.csv', '\ufeff'+rows.join('\r\n')+'\r\n', 'text/csv');
+  toast('已导出点坐标表：'+state.points.length+' 点（CSV）');
+}
+function saveProj(){
+  const obj = {
+    app:'郑州CASS13.0内测版', version:2, savedAt:new Date().toISOString(),
+    points: state.points, entities: state.entities,
+    contours: state.contours, contourInt: parseFloat(document.getElementById('contourInt').value),
+    dtmTris: state.dtmTris, fillGrid: state.fillGrid,
+    layers: Object.assign({}, state.layers),
+    view: state.view,
+  };
+  download('测绘工程.json', JSON.stringify(obj, null, 1), 'application/json');
+  toast('工程已保存');
+}
+function openProjFile(file){
+  const rd = new FileReader();
+  rd.onload = ()=>{
+    try {
+      const o = JSON.parse(rd.result);
+      if (!o.app || (o.app!=='郑州CASS13.0内测版' && o.app!=='简易CASS')) throw new Error('不是本程序保存的工程文件');
+      pushUndo();
+      state.points = o.points||[];
+      state.entities = o.entities||[];
+      state.contours = o.contours||[];
+      state.dtmTris = Array.isArray(o.dtmTris) ? o.dtmTris : [];
+      state.fillGrid = o.fillGrid || null;
+      if (o.layers) state.layers = Object.assign({}, state.layers, o.layers);
+      state.showDTM = !!state.layers.dtm;
+      // 旧版工程只存了等高线，没有三角网：按展点自动重建，保证土方可继续计算
+      let rebuilt = false;
+      if (state.contours.length && !state.dtmTris.length){
+        const hp = state.points.filter(p=>isFinite(p.h));
+        if (hp.length >= 3){ state.dtmTris = delaunay(hp); rebuilt = true; }
+      }
+      if (o.contourInt) document.getElementById('contourInt').value = o.contourInt;
+      if (o.view && isFinite(o.view.cx) && isFinite(o.view.cy) && isFinite(o.view.scale)) state.view = o.view;
+      else fitView();
+      syncLayerChecks();
+      drawAll(); updateStat();
+      toast('工程已打开：展点 '+state.points.length+'，实体 '+state.entities.length+(rebuilt?'（DTM 已自动重建）':''));
+    } catch(err){ toast('打开失败：'+err.message); }
+  };
+  rd.readAsText(file, 'utf-8');
+}
+function openDatFile(file){
+  const rd = new FileReader();
+  rd.onload = ()=>{ applyDat(parseDat(rd.result), 'gb18030'); };
+  rd.readAsText(file, 'gb18030');
+}
+/* 编码识别：BOM → UTF-8 严格解码 → 失败则按 GB18030（兼容 GBK） */
+function decodeTextSmart(buf){
+  const bytes = new Uint8Array(buf);
+  if (bytes.length>=3 && bytes[0]===0xEF && bytes[1]===0xBB && bytes[2]===0xBF)
+    return { text:new TextDecoder('utf-8').decode(bytes), enc:'utf-8' };
+  try {
+    return { text:new TextDecoder('utf-8', {fatal:true}).decode(bytes), enc:'utf-8' };
+  } catch(err){
+    return { text:new TextDecoder('gb18030').decode(bytes), enc:'gb18030' };
+  }
+}
+function openDatFileSmart(file){
+  const rd = new FileReader();
+  rd.onload = ()=>{
+    const {text, enc} = decodeTextSmart(rd.result);
+    let pts = parseDat(text);
+    let usedEnc = enc;
+    if (enc === 'utf-8'){
+      // UTF-8 合法但内容可能是 GBK 误判时，取解析点更多的一种
+      const alt = parseDat(new TextDecoder('gb18030').decode(rd.result));
+      if (alt.length > pts.length){ pts = alt; usedEnc = 'gb18030'; }
+    }
+    if (!pts.length){
+      const err = (parseDat.lastErrors && parseDat.lastErrors[0]) || '支持 4/5 列，逗号/空格/Tab 分隔';
+      toast('未解析到有效坐标：'+err);
+      return;
+    }
+    applyDat(pts, usedEnc);
+  };
+  rd.readAsArrayBuffer(file);
+}
+function applyDat(pts, enc){
+  if (!pts.length){ toast('未解析到有效坐标（格式：点名,编码,Y,X,H）'); return; }
+  const key = p => p.name+'|'+p.x.toFixed(6)+'|'+p.y.toFixed(6)+'|'+(isFinite(p.h)?p.h.toFixed(6):'');
+  const seen = new Set(state.points.map(key));
+  const fresh = [];
+  let dup = 0;
+  for (const p of pts){
+    const k = key(p);
+    if (seen.has(k)){ dup++; continue; }
+    seen.add(k); fresh.push(p);
+  }
+  if (!fresh.length){ toast('没有新增点：'+dup+' 个点已存在'); return; }
+  pushUndo();
+  state.points = state.points.concat(fresh);
+  drawAll(); updateStat(); fitView();
+  let msg = '成功展点 '+fresh.length+' 个';
+  if (enc && enc!=='utf-8') msg += '（'+enc.toUpperCase()+' 编码）';
+  if (dup) msg += '，跳过重复 '+dup+' 个';
+  toast(msg);
+}
+function download(filename, content, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:mime+';charset=utf-8'}));
+  a.download = filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+}
+function downloadBytes(filename, bytes, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], {type:mime}));
+  a.download = filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ---------------- DXF 导出 (R12 + GBK) ----------------
+   R12 的中文由 DWGCODEPAGE=ANSI_936 决定，必须写 GBK 字节。
+   浏览器没有内置 GBK 编码器：用 TextDecoder('gbk') 反向建立“汉字→双字节”表。 */
+let _gbkMap = null;
+function gbkBytes(str){
+  if (!/[^\x00-\x7F]/.test(str)) return new TextEncoder().encode(str);
+  if (!_gbkMap){
+    _gbkMap = new Map();
+    const dec = new TextDecoder('gbk');
+    for (let b1=0x81;b1<=0xFE;b1++){
+      for (let b2=0x40;b2<=0xFE;b2++){
+        if (b2===0x7F) continue;
+        const ch = dec.decode(new Uint8Array([b1,b2]));
+        if (ch && ch!=='\ufffd' && ch.length===1 && !_gbkMap.has(ch)) _gbkMap.set(ch, (b1<<8)|b2);
+      }
+    }
+  }
+  const out = [];
+  for (const ch of str){
+    const c = ch.codePointAt(0);
+    if (c < 0x80){ out.push(c); continue; }
+    const code = _gbkMap.get(ch);
+    if (code) out.push(code>>8, code&0xFF); else out.push(0x3F);
+  }
+  return new Uint8Array(out);
+}
+function dataExtent(){
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  const add = (x,y)=>{ if(!isFinite(x)||!isFinite(y)) return;
+    if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; };
+  state.points.forEach(p=>add(p.x,p.y));
+  state.contours.forEach(c=>c.pts.forEach(v=>add(v.x,v.y)));
+  state.entities.forEach(e=>{
+    if (e.type==='circle'){ add(e.cx-e.r,e.cy-e.r); add(e.cx+e.r,e.cy+e.r); }
+    else if (e.pts) e.pts.forEach(v=>add(v.x,v.y));
+    else if (e.type==='text') add(e.x,e.y);
+    else if (e.type==='rect'){ add(e.x1,e.y1); add(e.x2,e.y2); }
+  });
+  if (!isFinite(minX)) return null;
+  return { minX:minX-5, maxX:maxX+5, minY:minY-5, maxY:maxY+5 };
+}
+function exportDXF(){
+  if (!state.entities.length && !state.points.length){ toast('没有可导出的内容'); return; }
+  const L = [];
+  const w = (code, val)=>{ L.push(String(code)); L.push(String(val)); };
+  w(0,'SECTION'); w(2,'HEADER');
+  w(9,'$ACADVER'); w(1,'AC1009');
+  w(9,'$DWGCODEPAGE'); w(3,'ANSI_936');
+  const ext = dataExtent();
+  if (ext){
+    w(9,'$EXTMIN'); w(10, ext.minY.toFixed(3)); w(20, ext.minX.toFixed(3)); w(30,'0.0');
+    w(9,'$EXTMAX'); w(10, ext.maxY.toFixed(3)); w(20, ext.maxX.toFixed(3)); w(30,'0.0');
+  }
+  w(0,'ENDSEC');
+  // 层定义
+  const layers = [
+    ['POINT',7],['NAME',1],['ELEV',3],['CONTOUR',8],['CONTOUR_I',2],
+    ['LINE',7],['BUILDING',4],['ROAD',2],['CIRCLE',7],['ANNOT',7],
+  ];
+  w(0,'SECTION'); w(2,'TABLES');
+  w(0,'TABLE'); w(2,'LAYER'); w(70, layers.length);
+  for (const [nm, col] of layers){
+    w(0,'LAYER'); w(2,nm); w(70,0); w(62,col); w(6,'CONTINUOUS');
+  }
+  w(0,'ENDTAB'); w(0,'ENDSEC');
+  w(0,'SECTION'); w(2,'ENTITIES');
+  const putLine = (layer, x1,y1,x2,y2)=>{   // 注意：DXF X=东(y) DXF Y=北(x)
+    w(0,'LINE'); w(8,layer);
+    w(10, y1.toFixed(3)); w(20, x1.toFixed(3)); w(30,'0.0');
+    w(11, y2.toFixed(3)); w(21, x2.toFixed(3)); w(31,'0.0');
+  };
+  const putPoly = (layer, pts, close)=>{
+    for (let i=0;i<pts.length-1;i++) putLine(layer, pts[i].x, pts[i].y, pts[i+1].x, pts[i+1].y);
+    if (close) putLine(layer, pts[pts.length-1].x, pts[pts.length-1].y, pts[0].x, pts[0].y);
+  };
+  // 展点：POINT + 点名TEXT
+  for (const p of state.points){
+    w(0,'POINT'); w(8,'POINT');
+    w(10, p.y.toFixed(3)); w(20, p.x.toFixed(3)); w(30,'0.0');
+    w(0,'TEXT'); w(8,'NAME');
+    w(10, (p.y+0.8).toFixed(3)); w(20, (p.x+0.8).toFixed(3)); w(30,'0.0');
+    w(40,'1.0'); w(1, p.name);
+    if (isFinite(p.h)){
+      w(0,'TEXT'); w(8,'ELEV');
+      w(10, (p.y+0.8).toFixed(3)); w(20, (p.x-1.6).toFixed(3)); w(30,'0.0');
+      w(40,'1.0'); w(1, p.h.toFixed(2));
+    }
+  }
+  // 等高线
+  const intv = parseFloat(document.getElementById('contourInt').value) || 2;
+  for (const c of state.contours){
+    const idxLayer = Math.round(c.h/intv)%5===0 ? 'CONTOUR_I' : 'CONTOUR';
+    putPoly(idxLayer, c.pts, false);
+    const mid = c.pts[Math.floor(c.pts.length/2)];
+    w(0,'TEXT'); w(8,idxLayer);
+    w(10, mid.y.toFixed(3)); w(20, mid.x.toFixed(3)); w(30,'0.0');
+    w(40,'1.2'); w(1, c.h.toFixed(1));
+  }
+  for (const e of state.entities){
+    if (e.type==='polyline') putPoly('LINE', e.pts, false);
+    else if (e.type==='polygon') putPoly('BUILDING', e.pts, true);
+    else if (e.type==='rect') putPoly('BUILDING', rectVerts(e), true);
+    else if (e.type==='circle'){
+      w(0,'CIRCLE'); w(8,'CIRCLE');
+      w(10, e.cy.toFixed(3)); w(20, e.cx.toFixed(3)); w(30,'0.0');
+      w(40, e.r.toFixed(3));
+    } else if (e.type==='text'){
+      w(0,'TEXT'); w(8,'ANNOT');
+      w(10, e.y.toFixed(3)); w(20, e.x.toFixed(3)); w(30,'0.0');
+      w(40, (e.size||2).toFixed(1)); w(1, e.content);
+    }
+  }
+  w(0,'ENDSEC'); w(0,'EOF');
+  downloadBytes('地形图.dxf', gbkBytes(L.join('\r\n')+'\r\n'), 'application/dxf');
+  toast('DXF 已导出（R12 · GBK 编码 · 含图形范围）');
+}
+function exportPNG(){
+  cv.toBlob(b=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = '地形图截图.png';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  }, 'image/png');
+}
+
+/* ================================================================
+   测量计算对话框（对应测量实习任务）
+   ================================================================ */
+const calcMask = document.getElementById('calcMask');
+const calcBox = document.getElementById('calcBox');
+const helpMask = document.getElementById('helpMask');
+const helpBox = document.getElementById('helpBox');
+let modalReturnFocus = null;
+function focusables(root){
+  return [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el=>!el.disabled && el.offsetParent !== null);
+}
+function openModal(mask, box){
+  modalReturnFocus = document.activeElement;
+  mask.style.display = 'flex';
+  box.focus();
+  // 对话框有输入项时优先聚焦第一个可见输入框，便于直接键入；否则聚焦首个操作控件
+  const first = box.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])') ||
+                box.querySelector('button:not([disabled]), [href], [tabindex="0"]');
+  setTimeout(()=>{ (first || box).focus(); }, 0);
+}
+function closeModal(mask){
+  mask.style.display = 'none';
+  if (modalReturnFocus && typeof modalReturnFocus.focus === 'function'){
+    try{ modalReturnFocus.focus(); }catch(err){}
+  }
+  modalReturnFocus = null;
+}
+document.getElementById('calcClose').addEventListener('click', ()=>closeModal(calcMask));
+document.getElementById('calcClose').addEventListener('keydown', e=>{
+  if (e.key==='Enter' || e.key===' '){ e.preventDefault(); closeModal(calcMask); }
+});
+calcMask.addEventListener('click', e=>{ if (e.target===calcMask) closeModal(calcMask); });
+
+function fv(id){
+  const v = parseFloat(document.getElementById(id).value);
+  return isFinite(v) ? v : NaN;
+}
+function gdms(p){
+  // 度/分/秒：空框按 0 处理；三个框全空视为未输入（返回 NaN）
+  const rd = document.getElementById(p+'_d').value;
+  const rm = document.getElementById(p+'_m').value;
+  const rs = document.getElementById(p+'_s').value;
+  if (rd==='' && rm==='' && rs==='') return NaN;
+  const d = rd===''?0:parseFloat(rd), m = rm===''?0:parseFloat(rm), s = rs===''?0:parseFloat(rs);
+  if (!isFinite(d) || !isFinite(m) || !isFinite(s)) return NaN;
+  if (m < 0 || m >= 60 || s < 0 || s >= 60) return NaN;   // 分/秒取值 0–59.9
+  return d + m/60 + s/3600;
+}
+function chk(id){ return document.getElementById(id) && document.getElementById(id).checked; }
+function dms3(label, p, def){
+  let d=0, m=0, s=0;
+  if (isFinite(def)){
+    const sgn = def < 0 ? -1 : 1;
+    let t = Math.round(Math.abs(def)*36000);
+    const dd = Math.floor(t/36000); t -= dd*36000;
+    const mm = Math.floor(t/600); const ss = (t - mm*600)/10;
+    d = sgn*dd; m = mm; s = ss;
+  }
+  return '<label>'+label+'</label>' +
+    '<input id="'+p+'_d" type="number" step="1" value="'+(d||'')+'" placeholder="度">' +
+    '<input id="'+p+'_m" type="number" step="1" min="0" max="59" value="'+(m||'')+'" placeholder="分(0-59)">' +
+    '<input id="'+p+'_s" type="number" step="0.1" min="0" max="59.9" value="'+(s||'')+'" placeholder="秒(0-59.9)">';
+}
+function num2(label, id1, ph1, id2, ph2){
+  return '<label>'+label+'</label>' +
+    '<input id="'+id1+'" type="number" step="any" placeholder="'+ph1+'">' +
+    '<input id="'+id2+'" type="number" step="any" placeholder="'+ph2+'"><span class="unit"></span>';
+}
+function sec(t){ return '<div class="g-span">'+t+'</div>'; }
+function showOut(lines, warn){
+  document.getElementById('calcOut').innerHTML =
+    '<pre>'+lines.join('\n')+'</pre>' +
+    (warn ? '<div class="warn">'+warn+'</div>' : '');
+}
+function badInput(){ showOut(['✕ 输入不完整或格式有误，请检查输入项'], null); }
+function openCalc(title, note, gridHTML, compute, btnText){
+  document.getElementById('calcTitle').textContent = title;
+  document.getElementById('calcBody').innerHTML =
+    (note ? '<div class="calc-note">'+note+'</div>' : '') +
+    '<div class="calc-grid">'+gridHTML+'</div>' +
+    '<button class="calc-btn" id="calcRun">'+(btnText || '计 算')+'</button>';
+  document.getElementById('calcOut').innerHTML = '';
+  openModal(calcMask, calcBox);
+  document.getElementById('calcRun').addEventListener('click', compute);
+}
+function drawPoint(x, y, label){
+  pushUndo();
+  state.entities.push({type:'circle', cx:x, cy:y, r:1.2});
+  state.entities.push({type:'text', x:x, y:y, content:label, size:2});
+  drawAll(); updateStat();
+}
+
+const CALC_FORMS = {
+
+/* ---- 极坐标法测量（正算） ---- */
+polar(){
+  openCalc('极坐标法测量（坐标正算）',
+    '约定：水平角 β 为照准后视方向起算的<b>顺时针</b>角（全站仪 HR 默认）。斜距模式时输入竖直角（仰角为正）。',
+    sec('测站与后视') +
+    num2('测站 X0 / Y0','cp_x0','北坐标','cp_y0','东坐标') +
+    num2('后视点 Xb / Yb','cp_xb','北坐标','cp_yb','东坐标') +
+    sec('观测值') +
+    dms3('水平角 β','cp_b') +
+    '<label>距离类型</label><label style="text-align:left"><input type="radio" name="cp_dt" value="h" checked> 水平距离</label><label style="text-align:left"><input type="radio" name="cp_dt" value="s"> 斜距+竖直角</label><span class="unit"></span>' +
+    num2('距离 D','cp_D','米','cp_x','') +
+    dms3('竖直角（斜距时用）','cp_v') +
+    '<label style="text-align:left"><input type="checkbox" id="cp_draw"> 展绘到图上</label><span class="unit" style="grid-column:span 2"></span>',
+    ()=>{
+      const x0=fv('cp_x0'), y0=fv('cp_y0'), xb=fv('cp_xb'), yb=fv('cp_yb');
+      const beta=gdms('cp_b'), D=fv('cp_D');
+      if ([x0,y0,xb,yb,beta,D].some(v=>!isFinite(v))) return badInput();
+      const slope = document.querySelector('input[name=cp_dt]:checked').value==='s';
+      const vert = gdms('cp_v');
+      if (slope && !isFinite(vert)) return badInput();
+      const r = CALC.polarForward(x0,y0,xb,yb,beta,D,slope,vert);
+      showOut([
+        '后视方位角 α0 = '+fmtDMS(r.az0),
+        '瞄准方位角 α  = '+fmtDMS(r.az),
+        '水平距离   D  = '+r.D.toFixed(3)+' m',
+        '──────────────────',
+        '待定点坐标：',
+        '  X(北) = '+r.x.toFixed(3)+' m',
+        '  Y(东) = '+r.y.toFixed(3)+' m'
+      ]);
+      if (chk('cp_draw')) drawPoint(r.x, r.y, 'P');
+    });
+},
+
+/* ---- 坐标放样（反算） ---- */
+layout(){
+  openCalc('坐标放样（反算）',
+    '由测站、后视点与放样点设计坐标，反算放样水平角（顺时针，自后视方向）与水平距离。',
+    sec('测站与后视') +
+    num2('测站 X0 / Y0','cl_x0','北坐标','cl_y0','东坐标') +
+    num2('后视点 Xb / Yb','cl_xb','北坐标','cl_yb','东坐标') +
+    sec('放样点设计坐标') +
+    num2('放样点 Xp / Yp','cl_xp','北坐标','cl_yp','东坐标') +
+    '<label style="text-align:left"><input type="checkbox" id="cl_draw"> 展绘到图上</label><span class="unit" style="grid-column:span 2"></span>',
+    ()=>{
+      const x0=fv('cl_x0'), y0=fv('cl_y0'), xb=fv('cl_xb'), yb=fv('cl_yb'), xp=fv('cl_xp'), yp=fv('cl_yp');
+      if ([x0,y0,xb,yb,xp,yp].some(v=>!isFinite(v))) return badInput();
+      const r = CALC.polarLayout(x0,y0,xb,yb,xp,yp);
+      showOut([
+        '后视方位角 α0 = '+fmtDMS(r.az0),
+        '放样方位角 α  = '+fmtDMS(r.az),
+        '放样水平角 β  = '+fmtDMS(r.beta)+'（自后视顺时针）',
+        '水平距离   D  = '+r.D.toFixed(3)+' m'
+      ]);
+      if (chk('cl_draw')) drawPoint(xp, yp, '放');
+    });
+},
+
+/* ---- 中间法三角高程 ---- */
+trigMid(){
+  openCalc('中间法三角高程测量',
+    '仪器架设在前后视大致中间，同一仪器高在公式中抵消；竖直角仰角为正、俯角为负。前后视距相近时球气差影响基本对消。',
+    sec('后视（已知点）') +
+    num2('斜距 S1 / 目标高 v1','ct_S1','米','ct_v1','米') +
+    dms3('竖直角 α1','ct_a1') +
+    num2('后视点高程 H1（可空）','ct_H1','米','ct_x','') +
+    sec('前视（待求点）') +
+    num2('斜距 S2 / 目标高 v2','ct_S2','米','ct_v2','米') +
+    dms3('竖直角 α2','ct_a2'),
+    ()=>{
+      const S1=fv('ct_S1'), v1=fv('ct_v1'), a1=gdms('ct_a1');
+      const S2=fv('ct_S2'), v2=fv('ct_v2'), a2=gdms('ct_a2');
+      const H1=fv('ct_H1');
+      if ([S1,v1,a1,S2,v2,a2].some(x=>!isFinite(x))) return badInput();
+      const r = CALC.trigMid(S1,a1,v1,S2,a2,v2,H1);
+      const out = [
+        '平距 D1(后) = '+r.D1.toFixed(3)+' m    D2(前) = '+r.D2.toFixed(3)+' m',
+        '──────────────────',
+        '高差 h(后→前) = '+(r.h>=0?'+':'')+r.h.toFixed(3)+' m'
+      ];
+      if (r.Hfront !== null) out.push('前视点高程 H2 = '+r.Hfront.toFixed(3)+' m');
+      out.push('');
+      out.push('注：前后视距相近时，地球曲率与大气折光差影响对消。');
+      showOut(out);
+    });
+},
+
+/* ---- 悬高测量 REM ---- */
+rem(){
+  openCalc('悬高测量（REM）',
+    '先照准目标正下方地面点 P 得平距 D 与竖直角 αP，再抬镜照准悬空目标得竖直角 αV。悬高 = 目标相对 P 点的高度。',
+    sec('观测值') +
+    num2('平距 D（至 P 点）','cr_D','米','cr_x','') +
+    dms3('地面点竖直角 αP','cr_aP') +
+    dms3('目标竖直角 αV','cr_aV') +
+    num2('P 点高程 HP（可空）','cr_HP','米','cr_x2',''),
+    ()=>{
+      const D=fv('cr_D'), aP=gdms('cr_aP'), aV=gdms('cr_aV'), HP=fv('cr_HP');
+      if ([D,aP,aV].some(v=>!isFinite(v))) return badInput();
+      const h = CALC.rem(D,aP,aV);
+      const out = ['悬高 h（目标−P点） = '+h.toFixed(3)+' m'];
+      if (isFinite(HP)) out.push('目标高程 HV = '+(HP+h).toFixed(3)+' m');
+      showOut(out);
+    });
+},
+
+/* ---- 后方交会 ---- */
+resec(){
+  openCalc('角度后方交会（三点两角）',
+    '在待定点 P 上照准已知点 A、B、C，观测顺时针水平角 α(∠APB) 与 β(∠BPC)（0°～180°）。软件解出全部候选解，请按测站实际位置取用。',
+    sec('已知点坐标') +
+    num2('A 点 X / Y','cs_xa','北坐标','cs_ya','东坐标') +
+    num2('B 点 X / Y','cs_xb','北坐标','cs_yb','东坐标') +
+    num2('C 点 X / Y','cs_xc','北坐标','cs_yc','东坐标') +
+    sec('观测角') +
+    dms3('水平角 α（A→B）','cs_a') +
+    dms3('水平角 β（B→C）','cs_b') +
+    '<label style="text-align:left"><input type="checkbox" id="cs_draw"> 展绘全部候选解</label><span class="unit" style="grid-column:span 2"></span>',
+    ()=>{
+      const xa=fv('cs_xa'), ya=fv('cs_ya'), xb=fv('cs_xb'), yb=fv('cs_yb'), xc=fv('cs_xc'), yc=fv('cs_yc');
+      const al=gdms('cs_a'), be=gdms('cs_b');
+      if ([xa,ya,xb,yb,xc,yc,al,be].some(v=>!isFinite(v))) return badInput();
+      if (al<=0 || al>=180 || be<=0 || be>=180)
+        return showOut(['✕ 观测角应在 0°～180° 之间'], null);
+      const sols = CALC.resection({x:xa,y:ya},{x:xb,y:yb},{x:xc,y:yc},al,be);
+      if (!sols.length) return showOut(['✕ 无解：请检查已知点坐标与观测角（注意 A→B→C 应按顺时针排列）'], null);
+      const out = ['解得候选解 '+sols.length+' 个：',''];
+      sols.forEach((p,i)=>{
+        out.push('解 '+(i+1)+'：  X = '+p.x.toFixed(3)+' m   Y = '+p.y.toFixed(3)+' m');
+      });
+      out.push('');
+      out.push('按测站实际位置取用其中一个解。');
+      showOut(out);
+      if (chk('cs_draw')) sols.forEach((p,i)=>drawPoint(p.x, p.y, 'P'+(i+1)));
+    });
+},
+
+/* ---- 对边测量 ---- */
+miss(){
+  openCalc('对边测量（隔点测量）',
+    '由测站分别观测两个目标（平距+方位角+竖直角，仰角为正），计算两目标点之间的水平距离、高差与方位角。',
+    sec('测站坐标（可选，用于输出绝对坐标）') +
+    num2('测站 X0 / Y0','cm_x0','北坐标','cm_y0','东坐标') +
+    sec('目标 1 观测值') +
+    num2('平距 D1 / 方位角 α1','cm_D1','米','cm_az1','度(十进制)') +
+    num2('竖直角 V1（度·十进制）','cm_v1','角度','cm_x','') +
+    sec('目标 2 观测值') +
+    num2('平距 D2 / 方位角 α2','cm_D2','米','cm_az2','度(十进制)') +
+    num2('竖直角 V2（度·十进制）','cm_v2','角度','cm_x2','') +
+    '<label style="text-align:left"><input type="checkbox" id="cm_draw"> 展绘两点及连线</label><span class="unit" style="grid-column:span 2"></span>',
+    ()=>{
+      const x0=fv('cm_x0'), y0=fv('cm_y0');
+      const D1=fv('cm_D1'), az1=fv('cm_az1'), v1=fv('cm_v1');
+      const D2=fv('cm_D2'), az2=fv('cm_az2'), v2=fv('cm_v2');
+      if ([D1,az1,v1,D2,az2,v2].some(v=>!isFinite(v))) return badInput();
+      const sx = isFinite(x0)?x0:0, sy = isFinite(y0)?y0:0;
+      const r = CALC.missingLine(sx,sy,D1,az1,v1,D2,az2,v2);
+      const out = [
+        'P1：X = '+r.p1.x.toFixed(3)+'  Y = '+r.p1.y.toFixed(3)+'  H = '+r.p1.h.toFixed(3),
+        'P2：X = '+r.p2.x.toFixed(3)+'  Y = '+r.p2.y.toFixed(3)+'  H = '+r.p2.h.toFixed(3),
+        '──────────────────',
+        'P1→P2 平距  = '+r.HD.toFixed(3)+' m',
+        'P1→P2 斜距  = '+r.SD.toFixed(3)+' m',
+        '高差 Δh     = '+(r.dh>=0?'+':'')+r.dh.toFixed(3)+' m',
+        'P1→P2 方位角 = '+fmtDMS(r.az)
+      ];
+      if (!isFinite(x0)) out.push('（未输入测站坐标，P1/P2 为相对测站的坐标增量）');
+      showOut(out);
+      if (chk('cm_draw')){
+        pushUndo();
+        state.entities.push({type:'polyline', pts:[{x:r.p1.x,y:r.p1.y},{x:r.p2.x,y:r.p2.y}]});
+        state.entities.push({type:'text', x:r.p1.x, y:r.p1.y, content:'P1', size:2});
+        state.entities.push({type:'text', x:r.p2.x, y:r.p2.y, content:'P2', size:2});
+        drawAll(); updateStat();
+      }
+    });
+},
+
+/* ---- 圆曲线测设 ---- */
+curve(){
+  openCalc('圆曲线测设',
+    '输入转角 α、半径 R 等计算曲线要素与主点桩号，并给出偏角法/切线支距法详细测设表。若输入 JD 坐标与切线方位角，可将曲线绘制到图上。',
+    sec('曲线要素参数') +
+    dms3('路线转角 α','cu_a') +
+    num2('半径 R / 细部间距','cu_R','米','cu_s','米') +
+    num2('JD 桩号（可空）','cu_sg','如 123.45','cu_x','') +
+    sec('JD 位置（绘制到图时必填）') +
+    num2('JD 坐标 X / Y','cu_x0','北坐标','cu_y0','东坐标') +
+    num2('切线方位角(ZY→JD)','cu_az','度(十进制)','cu_dir','') +
+    '<label style="text-align:left"><input type="radio" name="cu_r" value="r" checked> 右偏</label><label style="text-align:left"><input type="radio" name="cu_r" value="l"> 左偏</label><span class="unit"></span>' +
+    '<label style="text-align:left"><input type="checkbox" id="cu_draw"> 绘制到图上</label><span class="unit" style="grid-column:span 2"></span>',
+    ()=>{
+      const al=gdms('cu_a'), R=fv('cu_R'), s=fv('cu_s');
+      if (!isFinite(al) || !isFinite(R) || R<=0 || al<=0 || al>=180) return badInput();
+      const step = isFinite(s)&&s>0 ? s : 10;
+      const e = CALC.curveElements(al, R);
+      const detail = CALC.curveDetail(al, R, step);
+      const out = [
+        '─── 曲线要素 ───',
+        '切线长 T = '+e.T.toFixed(3)+' m',
+        '曲线长 L = '+e.L.toFixed(3)+' m',
+        '外矢距 E = '+e.E.toFixed(3)+' m',
+        '切曲差 J = '+e.J.toFixed(3)+' m'
+      ];
+      const sg = fv('cu_sg');
+      if (isFinite(sg)){
+        out.push('─── 主点桩号 ───');
+        out.push('ZY 桩号 = '+(sg-e.T).toFixed(2));
+        out.push('QZ 桩号 = '+(sg-e.T+e.L/2).toFixed(2));
+        out.push('YZ 桩号 = '+(sg-e.T+e.L).toFixed(2));
+      }
+      out.push('─── 详细测设表（自 ZY，间距 '+step+' m）───');
+      out.push('  l(m)   偏角δ          弦长c(m)   支距x(m)   支距y(m)');
+      for (const r of detail){
+        out.push(
+          r.l.toFixed(1).padStart(6) + '  ' +
+          fmtDMS(r.delta).padStart(11) + '  ' +
+          r.c.toFixed(3).padStart(9) + '  ' +
+          r.x.toFixed(3).padStart(9) + '  ' +
+          r.y.toFixed(3).padStart(9));
+      }
+      out.push('注：详细测设亦可在 YZ 点按同表反向进行（应对称检核）。');
+      showOut(out);
+      if (chk('cu_draw')){
+        const jx=fv('cu_x0'), jy=fv('cu_y0'), az=fv('cu_az');
+        if (!isFinite(jx) || !isFinite(jy) || !isFinite(az)) return showOut(['✕ 展绘需要输入 JD 坐标 X/Y 与切线方位角'], null);
+        const right = document.querySelector('input[name=cu_r]:checked').value==='r';
+        const m = CALC.curveMain({x:jx,y:jy}, az, al, R, e.T, e.E, right);
+        const sgn = right ? 1 : -1;
+        const pts = [m.ZY];
+        for (const r of detail){
+          const xr = R*Math.sin(r.l/R), yr = R*(1-Math.cos(r.l/R));
+          const azr = az*Math.PI/180, yr2 = azr + sgn*90*Math.PI/180;
+          pts.push({ x: m.ZY.x + xr*Math.cos(azr) + yr*Math.cos(yr2),
+                     y: m.ZY.y + xr*Math.sin(azr) + yr*Math.sin(yr2) });
+        }
+        // detail 末行即 YZ，无需再补
+        pushUndo();
+        state.entities.push({type:'polyline', pts:pts});
+        state.entities.push({type:'circle', cx:jx, cy:jy, r:1.2});
+        const qd = (sgn>=0?'右':'左')+'偏 α='+fmtDMS(al);
+        state.entities.push({type:'text', x:jx, y:jy, content:'JD '+qd, size:3});
+        state.entities.push({type:'text', x:m.ZY.x, y:m.ZY.y, content:'ZY'+(isFinite(sg)?' '+(sg-e.T).toFixed(1):''), size:2.5});
+        state.entities.push({type:'text', x:m.QZ.x, y:m.QZ.y, content:'QZ', size:2.5});
+        state.entities.push({type:'text', x:m.YZ.x, y:m.YZ.y, content:'YZ'+(isFinite(sg)?' '+(sg-e.T+e.L).toFixed(1):''), size:2.5});
+        drawAll(); updateStat();
+        toast('曲线已绘制：ZY→'+detail.length+'个细部点→YZ');
+      }
+    });
+},
+
+/* ---- 土方计算 ---- */
+earth(){
+  openCalc('土方计算（场地平整·方格网法）',
+    '前置：① 已展点并「生成等高线」（建立 DTM）；② 已用工具栏【矩形】画出平整范围（采用最后画的矩形）。角点高程由 TIN 插值，网外点自动取最近碎部点高程。',
+    sec('设计参数') +
+    num2('设计高程 H0','ce_H0','米','ce_x','') +
+    num2('方格边长 s','ce_s','米（默认20）','ce_x2',''),
+    ()=>{
+      const H0=fv('ce_H0'), s=fv('ce_s');
+      if (!isFinite(H0)) return badInput();
+      const step = isFinite(s)&&s>0 ? s : 20;
+      if (!state.dtmTris.length) return showOut(['✕ 尚未建立 DTM：请先在「等高线」菜单执行「生成等高线」'], null);
+      const rect = [...state.entities].reverse().find(e=>e.type==='rect');
+      if (!rect) return showOut(['✕ 未找到平整范围：请先用工具栏【矩形】工具画出范围矩形'], null);
+      const x1=Math.min(rect.x1,rect.x2), x2=Math.max(rect.x1,rect.x2);
+      const y1=Math.min(rect.y1,rect.y2), y2=Math.max(rect.y1,rect.y2);
+      if ((x2-x1)*(y2-y1) < 1) return showOut(['✕ 范围矩形过小'], null);
+      let nearestUsed = 0;
+      const getH = (px,py)=>{
+        const h = interpTIN(px,py);
+        if (h!==null) return h;
+        const nh = nearestH(px,py);
+        if (nh!==null){ nearestUsed++; return nh; }
+        return null;
+      };
+      const nx0 = Math.ceil((x2-x1)/step), ny0 = Math.ceil((y2-y1)/step);
+      if (nx0*ny0 > 2500) return showOut(['✕ 方格数 '+(nx0*ny0)+' 过多，请增大方格边长'], null);
+      const r = CALC.gridEarthwork(x1,x2,y1,y2,step,H0,getH);
+      state.fillGrid = { cells:r.cells };
+      state.layers.fill = true;
+      syncLayerChecks(); drawAll();
+      const net = r.cut - r.fill;
+      const out = [
+        '平整范围：'+(x2-x1).toFixed(1)+'m × '+(y2-y1).toFixed(1)+'m，方格 '+r.nx+'×'+r.ny,
+        '──────────────────',
+        '挖方总量 = '+r.cut.toFixed(1)+' m³（红色区域）',
+        '填方总量 = '+r.fill.toFixed(1)+' m³（蓝色区域）',
+        '净挖/填  = '+(net>=0?'+':'')+net.toFixed(1)+' m³'
+      ];
+      if (r.avgH !== null) out.push('参考：若按 H0 = '+r.avgH.toFixed(3)+' m 设计，可近似填挖平衡');
+      if (r.miss) out.push('⚠ '+r.miss+' 个方格因无高程数据被跳过（请扩大展点范围）');
+      if (nearestUsed) out.push('⚠ 有 '+nearestUsed+' 个角点在 DTM 边界外，已用最近碎部点高程近似');
+      showOut(out);
+      toast('土方计算完成，填挖区域已着色');
+    });
+}
+};
+
+/* ================================================================
+   菜单与工具栏绑定
+   ================================================================ */
+const menuEls = [...document.querySelectorAll('.menu-item')];
+document.getElementById('menubar').setAttribute('role','menubar');
+menuEls.forEach((mi, idx)=>{
+  mi.tabIndex = 0;
+  mi.setAttribute('role','menuitem');
+  mi.setAttribute('aria-haspopup','true');
+  mi.setAttribute('aria-expanded','false');
+  const dd = mi.querySelector('.dropdown');
+  if (dd) dd.setAttribute('role','menu');
+  const items = [...mi.querySelectorAll('.dd-item')];
+  items.forEach(it=>{ it.tabIndex = -1; it.setAttribute('role','menuitem'); });
+  const openMenu = ()=>{ closeMenus(); mi.classList.add('open'); mi.setAttribute('aria-expanded','true'); };
+  mi.addEventListener('click', e=>{
+    if (e.target.closest('.dd-item')) return;
+    const wasOpen = mi.classList.contains('open');
+    closeMenus();
+    if (!wasOpen) openMenu();
+  });
+  mi.addEventListener('keydown', e=>{
+    if (['Enter',' ','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Escape'].includes(e.key)) e.stopPropagation();
+    if (e.key==='Enter' || e.key===' ' || e.key==='ArrowDown'){
+      e.preventDefault(); openMenu(); if (items[0]) items[0].focus();
+    } else if (e.key==='ArrowRight' || e.key==='ArrowLeft'){
+      e.preventDefault();
+      const dir = e.key==='ArrowRight' ? 1 : -1;
+      menuEls[(idx+dir+menuEls.length)%menuEls.length].focus();
+    } else if (e.key==='Escape'){ closeMenus(); }
+  });
+  items.forEach((it, j)=>{
+    it.addEventListener('keydown', e=>{
+      if (['Enter',' ','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Escape'].includes(e.key)) e.stopPropagation();
+      if (e.key==='ArrowDown'){ e.preventDefault(); items[(j+1)%items.length].focus(); }
+      else if (e.key==='ArrowUp'){ e.preventDefault(); items[(j-1+items.length)%items.length].focus(); }
+      else if (e.key==='Enter' || e.key===' '){ e.preventDefault(); it.click(); mi.focus(); }
+      else if (e.key==='Escape'){ e.preventDefault(); closeMenus(); mi.focus(); }
+      else if (e.key==='ArrowRight' || e.key==='ArrowLeft'){
+        e.preventDefault(); closeMenus();
+        const dir = e.key==='ArrowRight' ? 1 : -1;
+        menuEls[(idx+dir+menuEls.length)%menuEls.length].focus();
+      }
+    });
+  });
+});
+function closeMenus(){
+  document.querySelectorAll('.menu-item.open').forEach(m=>{
+    m.classList.remove('open'); m.setAttribute('aria-expanded','false');
+  });
+}
+document.addEventListener('click', e=>{
+  if (!e.target.closest('.menu-item')) closeMenus();
+});
+document.addEventListener('click', e=>{
+  const act = e.target.closest('[data-act]');
+  if (!act) { return; }
+  closeMenus();
+  runAction(act.dataset.act);
+});
+function runAction(act){
+  switch(act){
+    case 'openDat':    document.getElementById('fileDat').click(); break;
+    case 'exportDat':  exportDat(); break;
+    case 'exportCSV':  exportCSV(); break;
+    case 'openProj':   document.getElementById('fileProj').click(); break;
+    case 'saveProj':   saveProj(); break;
+    case 'exportDXF':  exportDXF(); break;
+    case 'exportPNG':  exportPNG(); break;
+    case 'sample':     loadSample(); break;
+    case 'clearAll':
+      if (confirm('确定清空全部展点、地物和等高线？')){
+        pushUndo();
+        state.points=[]; state.entities=[]; state.contours=[]; state.dtmTris=[];
+        state.fillGrid=null; state.selection=null; state.drawing=null; state.queryTemp=null;
+        state.showDTM=false; state.layers.dtm=false;
+        syncLayerChecks(); drawAll(); updateStat();
+        clearDraftNow();
+      }
+      break;
+    case 'genContours':    generateContours(); break;
+    case 'clearContours':
+      pushUndo();
+      state.contours=[]; state.dtmTris=[]; state.fillGrid=null;
+      state.showDTM=false; state.layers.dtm=false;
+      syncLayerChecks(); drawAll(); updateStat(); toast('等高线已清除'); break;
+    case 'toggleDTM':
+      if (!state.dtmTris.length && !state.layers.dtm){ toast('尚未建立 DTM，请先生成等高线'); break; }
+      state.layers.dtm = !state.layers.dtm;
+      state.showDTM = state.layers.dtm;
+      syncLayerChecks(); drawAll();
+      toast(state.layers.dtm ? 'DTM三角网：显示' : 'DTM三角网：隐藏'); break;
+    case 'undo':       undo(); break;
+    case 'redo':       redo(); break;
+    case 'moveSel':    editSelection('move'); break;
+    case 'copySel':    editSelection('copy'); break;
+    case 'delSel':     deleteSelection(); break;
+    case 'zoomExt':    fitView(); break;
+    case 'zoomIn':     state.view.scale*=1.3; drawAll(); break;
+    case 'zoomOut':    state.view.scale/=1.3; drawAll(); break;
+    case 'calcPolar':  CALC_FORMS.polar(); break;
+    case 'calcLayout': CALC_FORMS.layout(); break;
+    case 'calcTrigMid':CALC_FORMS.trigMid(); break;
+    case 'calcREM':    CALC_FORMS.rem(); break;
+    case 'calcResec':  CALC_FORMS.resec(); break;
+    case 'calcMiss':   CALC_FORMS.miss(); break;
+    case 'calcCurve':  CALC_FORMS.curve(); break;
+    case 'calcEarth':  CALC_FORMS.earth(); break;
+    case 'help':       openModal(helpMask, helpBox); break;
+    case 'about':
+      showResult('关于 郑州CASS13.0内测版', [
+        '仿南方 CASS 基本功能的教学演示程序（内测版）',
+        '展点 · DTM建网 · 等高线 · 地物绘制 · 选择编辑(移动/复制) · 量算 · DXF/CSV导出',
+        '撤销/重做 · 点号定位 · 自动保存草稿；数据在本地浏览器内处理，不上传服务器'
+      ]);
+      break;
+  }
+}
+document.getElementById('fileDat').addEventListener('change', e=>{
+  if (e.target.files[0]) openDatFileSmart(e.target.files[0]);
+  e.target.value='';
+});
+document.getElementById('fileProj').addEventListener('change', e=>{
+  if (e.target.files[0]) openProjFile(e.target.files[0]);
+  e.target.value='';
+});
+document.getElementById('locateBtn').addEventListener('click', locatePoint);
+document.getElementById('locateName').addEventListener('keydown', e=>{
+  if (e.key==='Enter'){ e.preventDefault(); locatePoint(); }
+});
+document.getElementById('helpClose').addEventListener('click', ()=>closeModal(helpMask));
+document.getElementById('helpClose').addEventListener('keydown', e=>{
+  if (e.key==='Enter' || e.key===' '){ e.preventDefault(); closeModal(helpMask); }
+});
+helpMask.addEventListener('click', e=>{
+  if (e.target.id==='helpMask') closeModal(helpMask);
+});
+document.querySelectorAll('[data-layer]').forEach(cb=>{
+  cb.addEventListener('change', ()=>{
+    state.layers[cb.dataset.layer] = cb.checked;
+    if (cb.dataset.layer==='dtm') state.showDTM = cb.checked;
+    drawAll();
+  });
+});
+function syncLayerChecks(){
+  document.querySelectorAll('[data-layer]').forEach(cb=>{
+    cb.checked = state.layers[cb.dataset.layer];
+  });
+}
+document.getElementById('contourInt').addEventListener('change', drawAll);
+
+/* ---------------- 工具栏 ---------------- */
+function setTool(t){
+  state.tool = t;
+  state.drawing = null;
+  state.queryTemp = null;
+  if (t!=='select') state.selection = null;
+  document.querySelectorAll('.tool-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tool===t);
+    b.setAttribute('aria-pressed', b.dataset.tool===t ? 'true' : 'false');
+  });
+  cv.style.cursor = (t==='pan') ? 'grab' : 'crosshair';
+  setHint(HINTS[t]||'');
+  drawAll();
+}
+document.querySelectorAll('.tool-btn').forEach(b=>{
+  b.setAttribute('aria-label', (b.title||b.dataset.tool).replace(/\s*[（(].*[)）]\s*$/,''));
+  b.setAttribute('aria-pressed', b.classList.contains('active') ? 'true' : 'false');
+  b.addEventListener('click', ()=>setTool(b.dataset.tool));
+});
+
+/* ================================================================
+   示例数据：模拟 220m × 220m 测区，中间山包 + 西侧洼地
+   ================================================================ */
+function loadSample(){
+  pushUndo();
+  state.points = []; state.entities = []; state.contours = []; state.dtmTris = [];
+  state.fillGrid = null; state.selection = null; state.drawing = null; state.queryTemp = null;
+  // 模拟碎部点：随机撒点 + 最小间距约束（真实碎部测量点不会排成规则格网）
+  let id = 1;
+  const hillC = {x:1110, y:1110};   // 山包中心 (北X, 东Y)
+  const depC  = {x:1135, y:1040};   // 洼地中心
+  const H = (x,y)=>{
+    const d1 = (x-hillC.x)**2 + (y-hillC.y)**2;
+    const d2 = (x-depC.x)**2 + (y-depC.y)**2;
+    let h = 52.0
+      + 22*Math.exp(-d1/(2*70*70))
+      - 9*Math.exp(-d2/(2*45*45));
+    h += (Math.random()-0.5)*0.8;
+    return h;
+  };
+  let guard = 0;
+  while (state.points.length < 121 && guard++ < 20000){
+    const x = 1000 + Math.random()*200;
+    const y = 1000 + Math.random()*200;
+    let ok = true;
+    for (const q of state.points){
+      if (Math.hypot(x-q.x, y-q.y) < 12){ ok=false; break; }
+    }
+    if (ok) state.points.push({ name:String(id++), code:'DP', x, y, h:H(x,y) });
+  }
+  // 房屋 3 栋
+  state.entities.push({type:'rect', x1:1062, y1:1120, x2:1088, y2:1148});
+  state.entities.push({type:'rect', x1:1075, y1:1068, x2:1104, y2:1090});
+  state.entities.push({type:'polygon', pts:[
+    {x:1150,y:1160},{x:1178,y:1165},{x:1174,y:1188},{x:1146,y:1183}]});
+  // 道路
+  state.entities.push({type:'polyline', pts:[
+    {x:1000,y:1152},{x:1045,y:1155},{x:1090,y:1160},{x:1135,y:1150},
+    {x:1170,y:1130},{x:1200,y:1122}]});
+  // 注记
+  state.entities.push({type:'text', x:1110, y:1110, content:'葫芦山', size:6});
+  state.entities.push({type:'text', x:1135, y:1040, content:'水塘', size:4});
+  document.getElementById('contourInt').value = 2;
+  generateContours();
+  fitView();
+  toast('示例数据已加载：121 个碎部点 + 地物，等高距 2m');
+}
+
+/* ================================================================
+   测量计算模块（纯计算函数，独立可验证）
+   坐标约定：x=北(X)，y=东(Y)；方位角以北为基准顺时针
+   ================================================================ */
+/*CALC-START*/
+const CALC = {
+  az(dx, dy){ let a = Math.atan2(dy, dx)*180/Math.PI; return a<0 ? a+360 : a; },
+  /* 极坐标法正算：beta=以后视方向起算的顺时针水平角；slope=true 时 dist 为斜距需配竖直角 */
+  polarForward(x0, y0, xb, yb, betaDeg, dist, slope, vertDeg){
+    const az0 = CALC.az(xb-x0, yb-y0);
+    const D = slope ? dist*Math.cos(vertDeg*Math.PI/180) : dist;
+    const az = az0 + betaDeg;
+    const r = az*Math.PI/180;
+    return { az0, az:((az%360)+360)%360, x:x0+D*Math.cos(r), y:y0+D*Math.sin(r), D };
+  },
+  /* 坐标放样反算 */
+  polarLayout(x0, y0, xb, yb, xp, yp){
+    const az0 = CALC.az(xb-x0, yb-y0);
+    const az  = CALC.az(xp-x0, yp-y0);
+    let beta = az-az0; if (beta<0) beta+=360;
+    return { az0, az, beta, D:Math.hypot(xp-x0, yp-y0) };
+  },
+  /* 中间法三角高程：同一仪器高抵消；a 仰角为正；v 目标高；Hback=后视点高程(可 NaN) */
+  trigMid(S1, a1, v1, S2, a2, v2, Hback){
+    const D1 = S1*Math.cos(a1*Math.PI/180), D2 = S2*Math.cos(a2*Math.PI/180);
+    const h = S2*Math.sin(a2*Math.PI/180) - S1*Math.sin(a1*Math.PI/180) + v1 - v2;
+    return { D1, D2, h, Hfront: isFinite(Hback) ? Hback+h : null };
+  },
+  /* 悬高测量 REM：相对地面点 P 的高度 */
+  rem(D, aP, aV){
+    return D*(Math.tan(aV*Math.PI/180) - Math.tan(aP*Math.PI/180));
+  },
+  /* 过 A、B 且圆周角=ang 的两个圆心 + 半径 */
+  circleFromChord(ax, ay, bx, by, angDeg){
+    const dx=bx-ax, dy=by-ay, L=Math.hypot(dx,dy);
+    const s = Math.sin(angDeg*Math.PI/180), t = Math.tan(angDeg*Math.PI/180);
+    if (L<1e-12 || Math.abs(s)<1e-12 || Math.abs(t)<1e-12) return null;
+    const R = L/(2*s), d = L/(2*t);
+    const nx=-dy/L, ny=dx/L, mx=(ax+bx)/2, my=(ay+by)/2;
+    return { R, c1:{x:mx+nx*d, y:my+ny*d}, c2:{x:mx-nx*d, y:my-ny*d} };
+  },
+  /* 两圆交点集合 */
+  circleIntersect(o1, r1, o2, r2){
+    const dx=o2.x-o1.x, dy=o2.y-o1.y, d=Math.hypot(dx,dy);
+    if (d<1e-12 || d>r1+r2 || d<Math.abs(r1-r2)) return [];
+    const a=(r1*r1-r2*r2+d*d)/(2*d), h2=r1*r1-a*a;
+    if (h2<-1e-9) return [];
+    const h=Math.sqrt(Math.max(h2,0));
+    const px=o1.x+a*dx/d, py=o1.y+a*dy/d;
+    if (h<1e-9) return [{x:px,y:py}];
+    return [{x:px-dy*h/d, y:py+dx*h/d},{x:px+dy*h/d, y:py-dx*h/d}];
+  },
+  /* P 处从 a 顺时针转到 b 的角（度） */
+  cwAng(p, a, b){
+    let d = CALC.az(b.x-p.x, b.y-p.y) - CALC.az(a.x-p.x, a.y-p.y);
+    return ((d%360)+360)%360;
+  },
+  /* 角度后方交会（三点两角），返回全部候选解 */
+  resection(A, B, C, alphaDeg, betaDeg){
+    const out=[];
+    const g1=CALC.circleFromChord(A.x,A.y,B.x,B.y,alphaDeg);
+    const g2=CALC.circleFromChord(B.x,B.y,C.x,C.y,betaDeg);
+    if (!g1 || !g2) return out;
+    for (const o1 of [g1.c1,g1.c2])
+      for (const o2 of [g2.c1,g2.c2])
+        for (const P of CALC.circleIntersect(o1,g1.R,o2,g2.R)){
+          if (Math.hypot(P.x-B.x,P.y-B.y)<0.01) continue;
+          const near=(u,v)=>Math.abs(u-v)<0.02 || Math.abs(u-v-360)<0.02;
+          if (near(CALC.cwAng(P,A,B),alphaDeg) && near(CALC.cwAng(P,B,C),betaDeg))
+            if (!out.some(q=>Math.hypot(q.x-P.x,q.y-P.y)<0.01)) out.push(P);
+        }
+    return out;
+  },
+  /* 对边测量：返回两点坐标与相互关系 */
+  missingLine(x0, y0, D1, az1, v1, D2, az2, v2){
+    const r1=az1*Math.PI/180, r2=az2*Math.PI/180;
+    const dx1=D1*Math.cos(r1), dy1=D1*Math.sin(r1), h1=D1*Math.tan(v1*Math.PI/180);
+    const dx2=D2*Math.cos(r2), dy2=D2*Math.sin(r2), h2=D2*Math.tan(v2*Math.PI/180);
+    const ddx=dx2-dx1, ddy=dy2-dy1, hd=h2-h1;
+    const HD=Math.hypot(ddx,ddy);
+    return { p1:{x:x0+dx1, y:y0+dy1, h:h1}, p2:{x:x0+dx2, y:y0+dy2, h:h2},
+             HD, SD:Math.hypot(HD,hd), dh:hd, az:CALC.az(ddx,ddy) };
+  },
+  /* 圆曲线要素 */
+  curveElements(alphaDeg, R){
+    const a=alphaDeg*Math.PI/180;
+    const T=R*Math.tan(a/2), L=R*a, E=R*(1/Math.cos(a/2)-1);
+    return { T, L, E, J:2*T-L };
+  },
+  /* 曲线细部点（偏角法+切线支距，以 ZY 为原点；末行为 YZ 终点） */
+  curveDetail(alphaDeg, R, s){
+    const a=alphaDeg*Math.PI/180, L=R*a, rows=[];
+    for (let l=s; l<L-1e-9; l+=s){
+      rows.push({ l,
+        delta: l/(2*R)*180/Math.PI,
+        c: 2*R*Math.sin(l/(2*R)),
+        x: R*Math.sin(l/R),
+        y: R*(1-Math.cos(l/R)) });
+    }
+    rows.push({ l:L, delta: a/2*180/Math.PI, c: 2*R*Math.sin(a/2),
+                x: R*Math.sin(a), y: R*(1-Math.cos(a)) });
+    return rows;
+  },
+  /* 主点坐标：Az=切线方位角(ZY→JD 前进方向)，right=true 右偏 */
+  curveMain(JD, AzDeg, alphaDeg, R, T, E, right){
+    const sgn = right ? 1 : -1;
+    const at = (az,d)=>({ x:JD.x+d*Math.cos(az*Math.PI/180), y:JD.y+d*Math.sin(az*Math.PI/180) });
+    const ZYp = at(AzDeg+180, T);                     // 沿后切线退 T
+    const YZp = at(AzDeg+sgn*alphaDeg, T);            // 新切线方向进 T
+    const QZp = at(AzDeg+90+sgn*alphaDeg/2, E);       // 外距方向（角平分线内侧）
+    return { ZY:ZYp, YZ:YZp, QZ:QZp };
+  },
+  /* 方格网土方：getH(x,y)→高程或 null；返回 cells 供着色 */
+  gridEarthwork(x1, x2, y1, y2, s, H0, getH){
+    const nx=Math.max(1,Math.ceil((x2-x1)/s)), ny=Math.max(1,Math.ceil((y2-y1)/s));
+    const w=(x2-x1)/nx, hh=(y2-y1)/ny;
+    const cells=[]; let cut=0, fill=0, miss=0, sumH=0, nH=0;
+    for (let i=0;i<nx;i++) for (let j=0;j<ny;j++){
+      const a=x1+i*w, b=y1+j*hh;
+      const corners=[[a,b],[a+w,b],[a+w,b+hh],[a,b+hh]];
+      const hs=[]; let bad=false;
+      for (const [px,py] of corners){
+        const h=getH(px,py);
+        if (h===null){ bad=true; break; }
+        hs.push(h); sumH+=h; nH++;
+      }
+      if (bad){ miss++; continue; }
+      const dh=hs.reduce((p,q)=>p+q,0)/4 - H0;   // >0 实测高于设计 → 挖
+      if (dh>0) cut+=dh*w*hh; else fill-=dh*w*hh;
+      cells.push({x1:a, y1:b, x2:a+w, y2:b+hh, dh});
+    }
+    return { nx, ny, cells, cut, fill, miss, avgH: nH?sumH/nH:null };
+  }
+};
+/*CALC-END*/
+
+/* ---------------- TIN 插值 ---------------- */
+function gridStep(){
+  // 格网间距：屏幕约90px一格，取1/2/5整米档位
+  const raw = 90 / state.view.scale;
+  const steps = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  for (const s of steps) if (s >= raw) return s;
+  return 20000;
+}
+function interpTIN(x, y){
+  for (const t of state.dtmTris){
+    const den = (t.b.y-t.c.y)*(t.a.x-t.c.x) + (t.c.x-t.b.x)*(t.a.y-t.c.y);
+    if (Math.abs(den)<1e-12) continue;
+    const u = ((t.b.y-t.c.y)*(x-t.c.x) + (t.c.x-t.b.x)*(y-t.c.y)) / den;
+    const v = ((t.c.y-t.a.y)*(x-t.c.x) + (t.a.x-t.c.x)*(y-t.c.y)) / den;
+    const w = 1-u-v;
+    if (u>=-1e-9 && v>=-1e-9 && w>=-1e-9)
+      return u*t.a.h + v*t.b.h + w*t.c.h;
+  }
+  return null;
+}
+function nearestH(x, y){
+  let best=null, bd=1e18;
+  for (const p of state.points){
+    if (!isFinite(p.h)) continue;
+    const d=(p.x-x)*(p.x-x)+(p.y-y)*(p.y-y);
+    if (d<bd){ bd=d; best=p.h; }
+  }
+  return best;
+}
+
+/* ================================================================
+   自动草稿（本地浏览器存储）
+   ================================================================ */
+const DRAFT_KEY = 'zzcass13.draft.v1';
+let draftTimer = null, draftRestoring = true, draftWarned = false;
+function hasContent(){
+  return state.points.length > 0 || state.entities.length > 0 || state.contours.length > 0;
+}
+function scheduleDraftSave(){
+  if (draftRestoring) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraftNow, 1200);
+}
+function saveDraftNow(){
+  draftTimer = null;
+  try{
+    if (!hasContent()){ localStorage.removeItem(DRAFT_KEY); return; }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      savedAt: new Date().toISOString(),
+      points: state.points, entities: state.entities, contours: state.contours,
+      dtmTris: state.dtmTris, fillGrid: state.fillGrid, layers: state.layers,
+      contourInt: parseFloat(document.getElementById('contourInt').value) || 2,
+      view: state.view
+    }));
+  }catch(err){
+    if (!draftWarned){ draftWarned = true; toast('浏览器本地存储不可用或空间不足，草稿未自动保存'); }
+  }
+}
+function clearDraftNow(){
+  if (draftTimer){ clearTimeout(draftTimer); draftTimer = null; }
+  try{ localStorage.removeItem(DRAFT_KEY); }catch(err){}
+}
+function loadDraft(){
+  try{
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return false;
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== 'object') return false;
+    const pts = Array.isArray(o.points) ? o.points : [];
+    const ents = Array.isArray(o.entities) ? o.entities : [];
+    const cons = Array.isArray(o.contours) ? o.contours : [];
+    if (!pts.length && !ents.length && !cons.length) return false;
+    state.points = pts;
+    state.entities = ents;
+    state.contours = cons;
+    state.dtmTris = Array.isArray(o.dtmTris) ? o.dtmTris : [];
+    state.fillGrid = o.fillGrid || null;
+    if (o.layers) state.layers = Object.assign({}, state.layers, o.layers);
+    state.showDTM = !!state.layers.dtm;
+    if (isFinite(o.contourInt) && o.contourInt > 0) document.getElementById('contourInt').value = o.contourInt;
+    if (o.view && isFinite(o.view.cx) && isFinite(o.view.cy) && isFinite(o.view.scale) && o.view.scale > 0) state.view = o.view;
+    else fitView();
+    syncLayerChecks(); drawAll(); updateStat();
+    toast('已恢复上次自动保存的草稿：展点 '+state.points.length+'，地物 '+state.entities.length+'，等高线 '+state.contours.length+' 条（清空全部可清除）');
+    return true;
+  }catch(err){ return false; }
+}
+window.addEventListener('beforeunload', ()=>{
+  if (draftTimer){ clearTimeout(draftTimer); saveDraftNow(); }
+});
+
+/* ---------------- 画布尺寸 ---------------- */
+function resize(){
+  dpr = window.devicePixelRatio || dpr;   // 跟随系统缩放变化，防止光标偏移
+  const r = wrap.getBoundingClientRect();
+  W = Math.max(r.width, 10); H = Math.max(r.height, 10);
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawAll();
+}
+window.addEventListener('resize', resize);
+
+/* ---------------- 初始化 ---------------- */
+resize();
+setTool('select');
+updateStat();
+const draftRestored = loadDraft();
+draftRestoring = false;
+if (!draftRestored) toast('提示：先「文件 → 加载示例数据」查看效果，或打开自己的 .dat 坐标文件');
+</script>
+</body>
+</html>
